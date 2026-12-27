@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { mapPlanRowToDTO } from "@/app/lib/planSchema";
@@ -7,10 +8,14 @@ import {
   buildPlanSnapshot,
   computeInvoiceTotals,
   createBillingOrderSchema,
+  type ActiveCollegeTermSummary,
+  type PlanSnapshotData,
 } from "@/app/lib/billingSchema";
 import {
+  applyPaidOrderToExistingCollege,
   generateNextInvoiceNumber,
   getPlanDtoBySid,
+  syncExpiredSubscriptions,
 } from "@/app/lib/billingServer";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +27,10 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const [orders, plans, inquiries, colleges] = await Promise.all([
+    await syncExpiredSubscriptions();
+    const now = new Date();
+
+    const [orders, plans, inquiries, colleges, activeTerms] = await Promise.all([
       prisma.billingOrders.findMany({
         orderBy: { CreatedAt: "desc" },
         include: {
@@ -82,13 +90,57 @@ export async function GET() {
           Phone: true,
         },
       }),
+      prisma.subscriptionTerms.findMany({
+        where: { Status: "ACTIVE", EndsAt: { gt: now } },
+        orderBy: [{ EndsAt: "desc" }, { CreatedAt: "desc" }],
+        select: {
+          TermSID: true,
+          CollegeID: true,
+          SourceOrderID: true,
+          PlanCode: true,
+          Snapshot: true,
+          StartsAt: true,
+          EndsAt: true,
+        },
+      }),
     ]);
+
+    const orderInvoiceById = new Map<number, string>();
+    for (const o of orders) {
+      orderInvoiceById.set(o.OrderID, o.InvoiceNumber);
+    }
+
+    const activeTermByCollegeId = new Map<number, ActiveCollegeTermSummary>();
+    for (const term of activeTerms) {
+      if (activeTermByCollegeId.has(term.CollegeID)) continue;
+      const snap = (term.Snapshot ?? {}) as unknown as Partial<PlanSnapshotData>;
+      const paidPriceInr =
+        Math.max(0, Math.round(Number(snap.negotiatedPriceInr ?? 0))) +
+        Math.max(0, Math.round(Number(snap.unusedCreditInr ?? 0)));
+      activeTermByCollegeId.set(term.CollegeID, {
+        termSid: term.TermSID,
+        planSid: snap.planSid || term.PlanCode,
+        planName: snap.planName || term.PlanCode,
+        billingCycle: snap.billingCycle === "Monthly" ? "Monthly" : "Yearly",
+        paidPriceInr,
+        startsAt: term.StartsAt.toISOString(),
+        endsAt: term.EndsAt.toISOString(),
+        invoiceNumber: term.SourceOrderID
+          ? orderInvoiceById.get(term.SourceOrderID) ?? null
+          : null,
+      });
+    }
+
+    const enrichedColleges = colleges.map((c) => ({
+      ...c,
+      activeTerm: activeTermByCollegeId.get(c.CollegeID) ?? null,
+    }));
 
     return NextResponse.json({
       orders,
       plans: plans.map(mapPlanRowToDTO),
       inquiries,
-      colleges,
+      colleges: enrichedColleges,
     });
   } catch (error) {
     console.error("Failed to fetch orders:", error);
@@ -168,6 +220,13 @@ export async function POST(request: NextRequest) {
       poDate: data.poDate?.trim() || null,
       quotationNumber: data.quotationNumber?.trim() || null,
       subscriptionType: data.subscriptionType || "NEW",
+      upgradeMode: data.upgradeMode || null,
+      previousPlanName: data.previousPlanName?.trim() || null,
+      previousOrderInvoice: data.previousOrderInvoice?.trim() || null,
+      unusedCreditInr: Number(data.unusedCreditInr ?? 0),
+      proratedNewPlanInr: Number(data.proratedNewPlanInr ?? 0),
+      remainingDays: Number(data.remainingDays ?? 0),
+      totalDays: Number(data.totalDays ?? 0),
       gstEnabled: Boolean(data.gstEnabled),
       gstRatePercent: data.gstEnabled ? Number(data.gstRatePercent ?? 18) : 0,
       supplyType: data.supplyType || "INTRA_STATE",
@@ -216,6 +275,27 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      const isZeroDueExistingCollege =
+        totals.balanceDueInr <= 0 && Boolean(created.CollegeID);
+
+      let planApplied = false;
+      if (isZeroDueExistingCollege && created.CollegeID) {
+        planApplied = await applyPaidOrderToExistingCollege({
+          tx,
+          order: {
+            OrderID: created.OrderID,
+            CollegeID: created.CollegeID,
+            InvoiceNumber: created.InvoiceNumber,
+            PlanSnapshot: created.PlanSnapshot,
+            TermStartsAt: created.TermStartsAt,
+            TermEndsAt: created.TermEndsAt,
+            AppliedAt: created.AppliedAt,
+          },
+          actorUserId: sessionUser.UserID,
+          now: new Date(),
+        });
+      }
+
       await tx.subscriptionAuditLogs.create({
         data: {
           AuditSID: generateUniqueSID(SchemaCodes.SubscriptionAuditLog),
@@ -223,20 +303,40 @@ export async function POST(request: NextRequest) {
           ActorRole: "SUPER_ADMIN",
           CollegeID: data.collegeId ?? null,
           OrderID: created.OrderID,
-          Action: "BILLING_ORDER_CREATED",
-          Reason: `Created order for ${data.buyerInstitution} (${plan.Name} - ₹${data.negotiatedAmountInr.toLocaleString("en-IN")})`,
+          Action:
+            data.subscriptionType === "UPGRADE"
+              ? "UPGRADE_ORDER_CREATED"
+              : "BILLING_ORDER_CREATED",
+          Reason:
+            data.subscriptionType === "UPGRADE" && data.previousPlanName
+              ? `Created upgrade order (${data.previousPlanName} -> ${plan.Name}) for ${data.buyerInstitution} · Credit ₹${Number(data.unusedCreditInr ?? 0).toLocaleString("en-IN")} · Net ₹${data.negotiatedAmountInr.toLocaleString("en-IN")}`
+              : `Created order for ${data.buyerInstitution} (${plan.Name} - ₹${data.negotiatedAmountInr.toLocaleString("en-IN")})`,
           Metadata: {
             invoiceNumber: created.InvoiceNumber,
+            subscriptionType: data.subscriptionType,
+            upgradeMode: data.upgradeMode || null,
+            unusedCreditInr: Number(data.unusedCreditInr ?? 0),
             listPriceInr: snapshot.listPriceInr,
             negotiatedPriceInr: data.negotiatedAmountInr,
+            planApplied,
           },
         },
       });
 
-      return created;
+      return { created, planApplied };
     });
 
-    return NextResponse.json({ order }, { status: 201 });
+    if (order.planApplied) {
+      revalidatePath("/admin", "layout");
+      revalidatePath("/admin/subscription");
+      revalidatePath("/mentor", "layout");
+      revalidatePath("/student", "layout");
+    }
+
+    return NextResponse.json(
+      { order: order.created, planApplied: order.planApplied },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Failed to create order:", error);
     return NextResponse.json(

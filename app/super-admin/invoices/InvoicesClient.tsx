@@ -744,7 +744,9 @@ function InvoiceDocument({
               <td className="px-3 py-2.5">1</td>
               <td className="px-3 py-2.5">
                 <div className="font-semibold text-black">
-                  {snap?.planName} Plan Subscription
+                  {snap?.subscriptionType === "UPGRADE" && totals.upgradeCreditInr > 0
+                    ? `${snap?.planName} Plan Upgrade${snap?.previousPlanName ? ` (from ${snap.previousPlanName})` : ""}`
+                    : `${snap?.planName} Plan Subscription`}
                 </div>
                 <div className="mt-0.5 text-[11px] text-neutral-600">
                   Term: {formatDate(invoice.TermStartsAt)} – {formatDate(invoice.TermEndsAt)} ·{" "}
@@ -771,9 +773,27 @@ function InvoiceDocument({
                 {fmtMoney(totals.listPriceInr)}
               </td>
             </tr>
+            {totals.upgradeCreditInr > 0 ? (
+              <tr className="border-b border-neutral-200 text-blue-700">
+                <td className="px-3 py-2">2</td>
+                <td className="px-3 py-2">
+                  Unused Credit ({snap?.previousPlanName || "Previous"} Plan
+                  {snap?.remainingDays ? ` · ${snap.remainingDays} days left` : ""})
+                </td>
+                <td className="px-3 py-2">—</td>
+                <td className="px-3 py-2">—</td>
+                <td className="px-3 py-2 text-right">
+                  −{totals.upgradeCreditInr.toLocaleString("en-IN")}
+                </td>
+                <td className="px-3 py-2 text-center">1</td>
+                <td className="px-3 py-2 text-right">
+                  − {fmtMoney(totals.upgradeCreditInr)}
+                </td>
+              </tr>
+            ) : null}
             {totals.discountInr > 0 ? (
               <tr className="border-b border-neutral-200 text-emerald-700">
-                <td className="px-3 py-2">2</td>
+                <td className="px-3 py-2">{totals.upgradeCreditInr > 0 ? 3 : 2}</td>
                 <td className="px-3 py-2">Negotiated Deal Discount</td>
                 <td className="px-3 py-2">—</td>
                 <td className="px-3 py-2">—</td>

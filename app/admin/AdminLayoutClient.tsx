@@ -65,7 +65,9 @@ function AdminLayoutContent({
           </p>
           <NavItem icon={Users} label="Student List" href="/admin/students" onClick={closeMobileMenu} />
           <NavItem icon={UserPlus} label="Add New Student" href="/admin/students/add" onClick={closeMobileMenu} />
-          <NavItem icon={GraduationCap} label="Batch Promotion" href="/admin/students/promote" onClick={closeMobileMenu} />
+          {features.featMentorMapping && (
+            <NavItem icon={GraduationCap} label="Batch Promotion" href="/admin/students/promote" onClick={closeMobileMenu} />
+          )}
 
           <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Mentor Management

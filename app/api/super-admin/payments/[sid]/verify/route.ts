@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { generateUniqueSID, SchemaCodes } from "@/app/lib/schemaCodes";
-import { generateReceiptNumber } from "@/app/lib/billingSchema";
+import {
+  computeInvoiceTotals,
+  generateReceiptNumber,
+  type PlanSnapshotData,
+} from "@/app/lib/billingSchema";
 import { applyPaidOrderToExistingCollege } from "@/app/lib/billingServer";
 
 const verifySchema = z.object({
@@ -72,10 +77,13 @@ export async function PATCH(
         return sum + (p.Status === "VERIFIED" ? p.AmountMinor : 0);
       }, 0);
 
+      const snap = (order.PlanSnapshot ?? {}) as unknown as Partial<PlanSnapshotData>;
+      const totals = computeInvoiceTotals(snap, order.AmountDueMinor, verifiedMinor);
+
       const nextOrderStatus =
-        verifiedMinor >= order.AmountDueMinor
+        totals.balanceDueInr <= 0 || verifiedMinor >= order.AmountDueMinor
           ? "PAID"
-          : verifiedMinor > 0
+          : verifiedMinor > 0 || totals.tdsInr > 0
             ? "PARTIAL"
             : "INVOICED";
 
@@ -123,6 +131,13 @@ export async function PATCH(
 
       return { payment: nextPayment, nextOrderStatus, planApplied };
     });
+
+    if (updated.planApplied) {
+      revalidatePath("/admin", "layout");
+      revalidatePath("/admin/subscription");
+      revalidatePath("/mentor", "layout");
+      revalidatePath("/student", "layout");
+    }
 
     return NextResponse.json(updated);
   } catch (error) {

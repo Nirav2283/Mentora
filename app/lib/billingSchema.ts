@@ -8,6 +8,101 @@ import {
 
 export type GstSupplyType = "INTRA_STATE" | "INTER_STATE";
 export type SubscriptionKind = "NEW" | "RENEWAL" | "UPGRADE";
+export type UpgradeTermMode = "KEEP_END_DATE" | "FRESH_TERM";
+
+export interface ActiveCollegeTermSummary {
+  termSid: string;
+  planSid: string;
+  planName: string;
+  billingCycle: "Monthly" | "Yearly";
+  paidPriceInr: number;
+  startsAt: string;
+  endsAt: string;
+  invoiceNumber: string | null;
+}
+
+export interface UpgradeProrationResult {
+  totalDays: number;
+  remainingDays: number;
+  unusedCreditInr: number;
+  newPlanChargeInr: number;
+  suggestedPayableInr: number;
+  newTermStartsAt: string;
+  newTermEndsAt: string;
+}
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function toUtcMidnightMs(isoOrDate: string | Date): number {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/**
+ * Computes mid-term upgrade credit, new plan charge, payable difference,
+ * and adjusted term end date (KEEP_END_DATE or FRESH_TERM).
+ */
+export function calculateUpgradeProration({
+  activeTerm,
+  newPlanListPriceInr,
+  newBillingCycle,
+  upgradeDateIso,
+  mode,
+}: {
+  activeTerm: ActiveCollegeTermSummary;
+  newPlanListPriceInr: number;
+  newBillingCycle: "Monthly" | "Yearly";
+  upgradeDateIso: string;
+  mode: UpgradeTermMode;
+}): UpgradeProrationResult {
+  const startMs = toUtcMidnightMs(activeTerm.startsAt);
+  const endMs = toUtcMidnightMs(activeTerm.endsAt);
+  const upgradeMs = toUtcMidnightMs(upgradeDateIso);
+
+  const totalDays = Math.max(1, Math.round((endMs - startMs) / MS_PER_DAY));
+  const rawRemaining = Math.round((endMs - upgradeMs) / MS_PER_DAY);
+  const remainingDays = Math.max(0, Math.min(totalDays, rawRemaining));
+
+  const unusedCreditInr = Math.round(
+    (Math.max(0, activeTerm.paidPriceInr) * remainingDays) / totalDays
+  );
+
+  if (mode === "KEEP_END_DATE") {
+    const newPlanChargeInr = Math.round(
+      (Math.max(0, newPlanListPriceInr) * remainingDays) / totalDays
+    );
+    const suggestedPayableInr = Math.max(0, newPlanChargeInr - unusedCreditInr);
+    return {
+      totalDays,
+      remainingDays,
+      unusedCreditInr,
+      newPlanChargeInr,
+      suggestedPayableInr,
+      newTermStartsAt: upgradeDateIso,
+      newTermEndsAt: new Date(activeTerm.endsAt).toISOString().slice(0, 10),
+    };
+  }
+
+  // FRESH_TERM: Full new billing cycle starting on upgradeDateIso minus unused credit
+  const newEnd = new Date(upgradeMs);
+  if (newBillingCycle === "Yearly") {
+    newEnd.setUTCFullYear(newEnd.getUTCFullYear() + 1);
+  } else {
+    newEnd.setUTCMonth(newEnd.getUTCMonth() + 1);
+  }
+  const newPlanChargeInr = Math.max(0, Math.round(newPlanListPriceInr));
+  const suggestedPayableInr = Math.max(0, newPlanChargeInr - unusedCreditInr);
+
+  return {
+    totalDays,
+    remainingDays,
+    unusedCreditInr,
+    newPlanChargeInr,
+    suggestedPayableInr,
+    newTermStartsAt: upgradeDateIso,
+    newTermEndsAt: newEnd.toISOString().slice(0, 10),
+  };
+}
 
 export interface InvoiceLegalMeta {
   legalBillingName?: string | null;
@@ -19,6 +114,13 @@ export interface InvoiceLegalMeta {
   poDate?: string | null;
   quotationNumber?: string | null;
   subscriptionType?: SubscriptionKind;
+  upgradeMode?: UpgradeTermMode | null;
+  previousPlanName?: string | null;
+  previousOrderInvoice?: string | null;
+  unusedCreditInr?: number;
+  proratedNewPlanInr?: number;
+  remainingDays?: number;
+  totalDays?: number;
   gstEnabled?: boolean;
   gstRatePercent?: number;
   supplyType?: GstSupplyType;
@@ -88,6 +190,7 @@ export function getFinancialYearCode(date = new Date()): string {
 
 export interface InvoiceTotals {
   listPriceInr: number;
+  upgradeCreditInr: number;
   discountInr: number;
   taxableInr: number;
   gstEnabled: boolean;
@@ -111,8 +214,18 @@ export function computeInvoiceTotals(
   const baseDealInr = Math.round(
     snapshot?.negotiatedPriceInr ?? amountDueMinor / 100
   );
-  const listPriceInr = Math.round(snapshot?.listPriceInr ?? baseDealInr);
-  const discountInr = Math.max(0, listPriceInr - baseDealInr);
+  const isProratedUpgrade =
+    snapshot?.subscriptionType === "UPGRADE" &&
+    Number(snapshot?.proratedNewPlanInr ?? 0) > 0;
+  const listPriceInr = Math.round(
+    isProratedUpgrade
+      ? Number(snapshot?.proratedNewPlanInr)
+      : snapshot?.listPriceInr ?? baseDealInr
+  );
+  const upgradeCreditInr = isProratedUpgrade
+    ? Math.max(0, Math.round(Number(snapshot?.unusedCreditInr ?? 0)))
+    : 0;
+  const discountInr = Math.max(0, listPriceInr - upgradeCreditInr - baseDealInr);
   const taxableInr = Math.max(0, baseDealInr);
 
   const gstEnabled = Boolean(snapshot?.gstEnabled);
@@ -141,6 +254,7 @@ export function computeInvoiceTotals(
 
   return {
     listPriceInr,
+    upgradeCreditInr,
     discountInr,
     taxableInr,
     gstEnabled,
@@ -322,6 +436,13 @@ export const createBillingOrderSchema = z.object({
   poDate: z.string().trim().max(30).optional().nullable(),
   quotationNumber: z.string().trim().max(60).optional().nullable(),
   subscriptionType: z.enum(["NEW", "RENEWAL", "UPGRADE"]).optional().default("NEW"),
+  upgradeMode: z.enum(["KEEP_END_DATE", "FRESH_TERM"]).optional().nullable(),
+  previousPlanName: z.string().trim().max(80).optional().nullable(),
+  previousOrderInvoice: z.string().trim().max(40).optional().nullable(),
+  unusedCreditInr: z.coerce.number().int().min(0).max(100000000).optional().default(0),
+  proratedNewPlanInr: z.coerce.number().int().min(0).max(100000000).optional().default(0),
+  remainingDays: z.coerce.number().int().min(0).max(3660).optional().default(0),
+  totalDays: z.coerce.number().int().min(0).max(3660).optional().default(0),
   gstEnabled: z.boolean().optional().default(false),
   gstRatePercent: z.coerce.number().min(0).max(28).optional().default(18),
   supplyType: z.enum(["INTRA_STATE", "INTER_STATE"]).optional().default("INTRA_STATE"),

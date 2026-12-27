@@ -155,12 +155,14 @@ export default async function StudentListPage(props: {
             >
               {studentCountTotal.toLocaleString("en-IN")} / {formatLimitLabel(studentLimit)} students
             </Badge>
-            <Link href="/admin/students/promote">
-              <Button variant="outline" className="gap-2">
-                <GraduationCap className="size-4" />
-                Batch Promotion
-              </Button>
-            </Link>
+            {entitlements.features.featMentorMapping && (
+              <Link href="/admin/students/promote">
+                <Button variant="outline" className="gap-2">
+                  <GraduationCap className="size-4" />
+                  Batch Promotion
+                </Button>
+              </Link>
+            )}
             {entitlements.features.featCsvImport && (
               <Link href="/admin/students/import">
                 <Button variant="outline" className="gap-2">

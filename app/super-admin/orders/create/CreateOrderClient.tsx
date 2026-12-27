@@ -3,11 +3,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Loader2, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
+import { Badge } from "@/app/components/ui/badge";
 import {
   Card,
   CardContent,
@@ -18,6 +19,11 @@ import {
 import { ThemedSelect } from "@/app/components/ui/themed-select";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { getYearlyPricing, type SubscriptionPlanDTO } from "@/app/lib/planSchema";
+import {
+  calculateUpgradeProration,
+  type ActiveCollegeTermSummary,
+  type UpgradeTermMode,
+} from "@/app/lib/billingSchema";
 
 interface InquiryOption {
   DemoInquirySID: string;
@@ -33,7 +39,10 @@ interface CollegeOption {
   CollegeName: string;
   Email: string | null;
   Phone: string | null;
+  activeTerm?: ActiveCollegeTermSummary | null;
 }
+
+type ExistingCollegeAction = "KEEP_END_DATE" | "FRESH_TERM" | "CUSTOM";
 
 function todayIsoDate(offsetDays = 0) {
   const d = new Date();
@@ -85,6 +94,8 @@ export function CreateOrderClient() {
   const [saving, setSaving] = useState(false);
   const [plans, setPlans] = useState<SubscriptionPlanDTO[]>([]);
   const [colleges, setColleges] = useState<CollegeOption[]>([]);
+  const [upgradeAction, setUpgradeAction] =
+    useState<ExistingCollegeAction>("KEEP_END_DATE");
 
   const [form, setForm] = useState({
     demoInquirySid: "",
@@ -172,23 +183,94 @@ export function CreateOrderClient() {
     };
   }, [inquiryParam]);
 
+  const selectedCollege = useMemo(
+    () => colleges.find((c) => String(c.CollegeID) === form.collegeId) || null,
+    [colleges, form.collegeId]
+  );
+
+  const selectedActiveTerm = selectedCollege?.activeTerm || null;
+
   const listPriceInr = useMemo(() => {
     if (!form.planSid) return 0;
     return calcListPriceInr(form.planSid, form.billingCycle, plans);
   }, [form.planSid, form.billingCycle, plans]);
 
+  const upgradeProration = useMemo(() => {
+    if (!selectedActiveTerm || upgradeAction === "CUSTOM" || !form.planSid) {
+      return null;
+    }
+    return calculateUpgradeProration({
+      activeTerm: selectedActiveTerm,
+      newPlanListPriceInr: listPriceInr,
+      newBillingCycle: form.billingCycle,
+      upgradeDateIso: form.termStartsAt || todayIsoDate(0),
+      mode: upgradeAction as UpgradeTermMode,
+    });
+  }, [
+    selectedActiveTerm,
+    upgradeAction,
+    form.planSid,
+    listPriceInr,
+    form.billingCycle,
+    form.termStartsAt,
+  ]);
+
+  const applyUpgradeToForm = (
+    activeTerm: ActiveCollegeTermSummary | null,
+    action: ExistingCollegeAction,
+    planSid: string,
+    cycle: "Monthly" | "Yearly",
+    startIso: string
+  ) => {
+    const targetPlan = plans.find((p) => p.PlanSID === planSid);
+    const listAmt = planSid ? calcListPriceInr(planSid, cycle, plans) : 0;
+
+    if (activeTerm && action !== "CUSTOM") {
+      const calc = calculateUpgradeProration({
+        activeTerm,
+        newPlanListPriceInr: listAmt,
+        newBillingCycle: cycle,
+        upgradeDateIso: startIso || todayIsoDate(0),
+        mode: action,
+      });
+      setForm((prev) => ({
+        ...prev,
+        planSid,
+        billingCycle: cycle,
+        subscriptionType: "UPGRADE",
+        termStartsAt: calc.newTermStartsAt,
+        termEndsAt: calc.newTermEndsAt,
+        negotiatedAmountInr: String(calc.suggestedPayableInr),
+        notes:
+          targetPlan && targetPlan.Name !== activeTerm.planName
+            ? `Upgrade from ${activeTerm.planName} to ${targetPlan.Name} (${action === "KEEP_END_DATE" ? "Keep current end date" : "Fresh full term"}) · Credit ₹${calc.unusedCreditInr.toLocaleString("en-IN")}`
+            : prev.notes,
+      }));
+      return;
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      planSid,
+      billingCycle: cycle,
+      subscriptionType: activeTerm ? "RENEWAL" : "NEW",
+      negotiatedAmountInr: String(listAmt),
+      termStartsAt: startIso,
+      termEndsAt: addTermDate(startIso, cycle),
+    }));
+  };
+
   const handlePlanOrCycleChange = (
     nextPlanSid: string,
     nextCycle: "Monthly" | "Yearly"
   ) => {
-    const listAmt = nextPlanSid ? calcListPriceInr(nextPlanSid, nextCycle, plans) : 0;
-    setForm((prev) => ({
-      ...prev,
-      planSid: nextPlanSid,
-      billingCycle: nextCycle,
-      negotiatedAmountInr: String(listAmt),
-      termEndsAt: addTermDate(prev.termStartsAt, nextCycle),
-    }));
+    applyUpgradeToForm(
+      selectedActiveTerm,
+      upgradeAction,
+      nextPlanSid,
+      nextCycle,
+      form.termStartsAt
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -223,6 +305,15 @@ export function CreateOrderClient() {
           poDate: form.poDate || null,
           quotationNumber: form.quotationNumber || null,
           subscriptionType: form.subscriptionType,
+          upgradeMode: upgradeProration ? (upgradeAction as UpgradeTermMode) : null,
+          previousPlanName: upgradeProration ? selectedActiveTerm?.planName || null : null,
+          previousOrderInvoice: upgradeProration
+            ? selectedActiveTerm?.invoiceNumber || null
+            : null,
+          unusedCreditInr: upgradeProration ? upgradeProration.unusedCreditInr : 0,
+          proratedNewPlanInr: upgradeProration ? upgradeProration.newPlanChargeInr : 0,
+          remainingDays: upgradeProration ? upgradeProration.remainingDays : 0,
+          totalDays: upgradeProration ? upgradeProration.totalDays : 0,
           gstEnabled: form.gstEnabled,
           gstRatePercent: Number(form.gstRatePercent || 18),
           supplyType: form.supplyType,
@@ -238,7 +329,11 @@ export function CreateOrderClient() {
         toast.error(data.error || "Could not create order");
         return;
       }
-      toast.success(`Order ${data.order.InvoiceNumber} created`);
+      toast.success(
+        data.planApplied
+          ? `Upgrade order ${data.order.InvoiceNumber} created and applied immediately (₹0 due)`
+          : `Order ${data.order.InvoiceNumber} created`
+      );
       router.push("/super-admin/orders");
       router.refresh();
     } catch {
@@ -347,23 +442,166 @@ export function CreateOrderClient() {
                   value={form.collegeId}
                   onChange={(val) => {
                     const col = colleges.find((c) => String(c.CollegeID) === val);
+                    const nextActive = col?.activeTerm || null;
+                    const nextAction: ExistingCollegeAction = nextActive
+                      ? "KEEP_END_DATE"
+                      : "CUSTOM";
+                    setUpgradeAction(nextAction);
                     setForm((p) => ({
                       ...p,
                       collegeId: val,
                       buyerInstitution: col ? col.CollegeName : p.buyerInstitution,
                       buyerEmail: col?.Email || p.buyerEmail,
                       buyerPhone: col?.Phone || p.buyerPhone,
+                      subscriptionType: nextActive ? "UPGRADE" : "NEW",
                     }));
+                    if (nextActive && form.planSid) {
+                      const targetPlan = plans.find((p) => p.PlanSID === form.planSid);
+                      const listAmt = calcListPriceInr(form.planSid, form.billingCycle, plans);
+                      const calc = calculateUpgradeProration({
+                        activeTerm: nextActive,
+                        newPlanListPriceInr: listAmt,
+                        newBillingCycle: form.billingCycle,
+                        upgradeDateIso: form.termStartsAt || todayIsoDate(0),
+                        mode: "KEEP_END_DATE",
+                      });
+                      setForm((p) => ({
+                        ...p,
+                        collegeId: val,
+                        buyerInstitution: col ? col.CollegeName : p.buyerInstitution,
+                        buyerEmail: col?.Email || p.buyerEmail,
+                        buyerPhone: col?.Phone || p.buyerPhone,
+                        subscriptionType: "UPGRADE",
+                        termStartsAt: calc.newTermStartsAt,
+                        termEndsAt: calc.newTermEndsAt,
+                        negotiatedAmountInr: String(calc.suggestedPayableInr),
+                        notes:
+                          targetPlan && targetPlan.Name !== nextActive.planName
+                            ? `Upgrade from ${nextActive.planName} to ${targetPlan.Name} (Keep current end date) · Credit ₹${calc.unusedCreditInr.toLocaleString("en-IN")}`
+                            : p.notes,
+                      }));
+                    }
                   }}
                   options={[
                     { value: "", label: "New College Onboarding" },
                     ...colleges.map((c) => ({
                       value: String(c.CollegeID),
-                      label: c.CollegeName,
+                      label: c.activeTerm
+                        ? `${c.CollegeName} (Active: ${c.activeTerm.planName})`
+                        : c.CollegeName,
                     })),
                   ]}
                 />
               </div>
+
+              {selectedActiveTerm && (
+                <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ArrowUpRight className="size-4 text-primary" />
+                      <span className="text-sm font-bold text-foreground">
+                        Mid-Term Upgrade / Renewal Calculator
+                      </span>
+                    </div>
+                    <Badge variant="secondary" className="text-xs">
+                      Active: {selectedActiveTerm.planName} · ₹
+                      {selectedActiveTerm.paidPriceInr.toLocaleString("en-IN")}
+                    </Badge>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground">
+                    Current term:{" "}
+                    <strong className="text-foreground">
+                      {new Date(selectedActiveTerm.startsAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}{" "}
+                      →{" "}
+                      {new Date(selectedActiveTerm.endsAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })}
+                    </strong>
+                    {selectedActiveTerm.invoiceNumber
+                      ? ` · Prev Invoice: ${selectedActiveTerm.invoiceNumber}`
+                      : ""}
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: "KEEP_END_DATE", label: "Upgrade (Keep Current End Date)" },
+                        { id: "FRESH_TERM", label: "Upgrade (Fresh Full Term)" },
+                        { id: "CUSTOM", label: "Renewal / Custom Dates" },
+                      ] as Array<{ id: ExistingCollegeAction; label: string }>
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setUpgradeAction(opt.id);
+                          applyUpgradeToForm(
+                            selectedActiveTerm,
+                            opt.id,
+                            form.planSid,
+                            form.billingCycle,
+                            form.termStartsAt
+                          );
+                        }}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          upgradeAction === opt.id
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {upgradeProration && (
+                    <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-3 sm:grid-cols-4 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Remaining Days</p>
+                        <p className="text-sm font-bold text-foreground">
+                          {upgradeProration.remainingDays} / {upgradeProration.totalDays}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">
+                          New Plan ({upgradeAction === "KEEP_END_DATE" ? "Prorated" : "Full Term"})
+                        </p>
+                        <p className="text-sm font-bold text-foreground">
+                          ₹{upgradeProration.newPlanChargeInr.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">
+                          Unused Credit ({selectedActiveTerm.planName})
+                        </p>
+                        <p className="text-sm font-bold text-emerald-700">
+                          − ₹{upgradeProration.unusedCreditInr.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Suggested Net Payable</p>
+                        <p className="text-sm font-extrabold text-foreground">
+                          ₹{upgradeProration.suggestedPayableInr.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-muted-foreground">
+                    Once payment is verified (or immediately if ₹0 due), the old{" "}
+                    <strong>{selectedActiveTerm.planName}</strong> term is marked{" "}
+                    <strong>SUPERSEDED</strong> and the new plan unlocks automatically with no re-onboarding.
+                    The old invoice stays untouched for GST/audit records.
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -446,6 +684,16 @@ export function CreateOrderClient() {
                     value={form.termStartsAt}
                     onChange={(e) => {
                       const start = e.target.value;
+                      if (selectedActiveTerm && upgradeAction !== "CUSTOM") {
+                        applyUpgradeToForm(
+                          selectedActiveTerm,
+                          upgradeAction,
+                          form.planSid,
+                          form.billingCycle,
+                          start
+                        );
+                        return;
+                      }
                       setForm((p) => ({
                         ...p,
                         termStartsAt: start,

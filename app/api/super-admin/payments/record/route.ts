@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { generateUniqueSID, SchemaCodes } from "@/app/lib/schemaCodes";
 import {
+  computeInvoiceTotals,
   generateReceiptNumber,
   recordManualPaymentSchema,
+  type PlanSnapshotData,
 } from "@/app/lib/billingSchema";
 import { applyPaidOrderToExistingCollege } from "@/app/lib/billingServer";
 
@@ -72,10 +75,13 @@ export async function POST(request: NextRequest) {
           0
         ) + (isVerified ? amountMinor : 0);
 
+      const snap = (order.PlanSnapshot ?? {}) as unknown as Partial<PlanSnapshotData>;
+      const totals = computeInvoiceTotals(snap, order.AmountDueMinor, allVerifiedMinor);
+
       let nextOrderStatus = order.Status;
-      if (allVerifiedMinor >= order.AmountDueMinor) {
+      if (totals.balanceDueInr <= 0 || allVerifiedMinor >= order.AmountDueMinor) {
         nextOrderStatus = "PAID";
-      } else if (allVerifiedMinor > 0) {
+      } else if (allVerifiedMinor > 0 || totals.tdsInr > 0) {
         nextOrderStatus = "PARTIAL";
       }
 
@@ -126,6 +132,13 @@ export async function POST(request: NextRequest) {
 
       return { payment, nextOrderStatus, planApplied };
     });
+
+    if (result.planApplied) {
+      revalidatePath("/admin", "layout");
+      revalidatePath("/admin/subscription");
+      revalidatePath("/mentor", "layout");
+      revalidatePath("/student", "layout");
+    }
 
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

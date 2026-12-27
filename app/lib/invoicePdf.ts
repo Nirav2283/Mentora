@@ -348,11 +348,16 @@ export async function buildInvoicePdfBuffer(
   drawCenterText("Qty", colX.qty, y - 13, 8.6, true, "1 1 1");
   drawRightText("Amount", colX.amount, y - 13, 8.6, true, "1 1 1");
 
-  // Row 1: Plan Subscription
+  // Row 1: Plan Subscription / Upgrade
   y -= 42;
   drawText("1", colX.sno + 4, y, 8.8, false);
+  const isUpgradeInvoice =
+    snap.subscriptionType === "UPGRADE" && totals.upgradeCreditInr > 0;
+  const serviceTitle = isUpgradeInvoice
+    ? `${snap.planName ? `${snap.planName} ` : ""}Plan Upgrade${snap.previousPlanName ? ` (from ${snap.previousPlanName})` : ""}`
+    : `${snap.planName ? `${snap.planName} ` : ""}Plan Subscription`;
   drawText(
-    `${snap.planName || "Standard"} Plan Subscription`,
+    serviceTitle,
     colX.service,
     y,
     9,
@@ -397,10 +402,27 @@ export async function buildInvoicePdfBuffer(
   drawLine(M, rowBottom - 4, W - M, rowBottom - 4, 0.5, "0.86 0.86 0.86");
   y = rowBottom - 6;
 
-  // Row 2: Negotiated Discount (if applicable)
+  // Row 2: Unused Credit from previous plan (if mid-term upgrade)
+  let nextRowNum = 2;
+  if (totals.upgradeCreditInr > 0) {
+    y -= 18;
+    drawText(String(nextRowNum), colX.sno + 4, y, 8.8, false);
+    const creditLabel = `Unused Credit (${snap.previousPlanName || "Previous"} Plan${snap.remainingDays ? ` · ${snap.remainingDays} days left` : ""})`;
+    drawText(creditLabel, colX.service, y, 8.6, false, "0.10 0.36 0.65");
+    drawText("-", colX.sac, y, 8.5, false);
+    drawText("-", colX.cycle, y, 8.5, false);
+    drawRightText(`-${totals.upgradeCreditInr.toLocaleString("en-US")}`, colX.rate, y, 8.6, false, "0.10 0.36 0.65");
+    drawCenterText("1", colX.qty, y, 8.6, false);
+    drawRightText(`- ${fmtRs(totals.upgradeCreditInr)}`, colX.amount, y, 8.6, false, "0.10 0.36 0.65");
+    drawLine(M, y - 8, W - M, y - 8, 0.5, "0.86 0.86 0.86");
+    y -= 10;
+    nextRowNum += 1;
+  }
+
+  // Row 3: Negotiated Discount (if applicable)
   if (totals.discountInr > 0) {
     y -= 18;
-    drawText("2", colX.sno + 4, y, 8.8, false);
+    drawText(String(nextRowNum), colX.sno + 4, y, 8.8, false);
     drawText("Negotiated Deal Discount", colX.service, y, 8.8, false, "0.08 0.45 0.22");
     drawText("-", colX.sac, y, 8.5, false);
     drawText("-", colX.cycle, y, 8.5, false);

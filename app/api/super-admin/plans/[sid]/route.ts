@@ -8,6 +8,8 @@ import {
   planInputSchema,
   planInputToDbFlags,
 } from "@/app/lib/planSchema";
+import type { PlanSnapshotData } from "@/app/lib/billingSchema";
+import type { Prisma } from "@/app/generated/prisma/client";
 
 export async function PATCH(
   request: NextRequest,
@@ -26,7 +28,7 @@ export async function PATCH(
 
     const existing = await prisma.subscriptionPlans.findUnique({
       where: { PlanSID: sid },
-      select: { PlanID: true },
+      select: { PlanID: true, Name: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Plan not found" }, { status: 404 });
@@ -62,10 +64,84 @@ export async function PATCH(
       },
     });
 
+    // Sync live feature flags & limits to currently ACTIVE SubscriptionTerms on this plan,
+    // while preserving historical billing/invoice fields on the snapshot and never touching BillingOrders.
+    const now = new Date();
+    const activeTerms = await prisma.subscriptionTerms.findMany({
+      where: {
+        Status: "ACTIVE",
+        EndsAt: { gt: now },
+      },
+      select: {
+        TermID: true,
+        Snapshot: true,
+      },
+    });
+
+    const syncedTerms = activeTerms.filter((term) => {
+      const snap = term.Snapshot as unknown as Partial<PlanSnapshotData> | null;
+      if (!snap) return false;
+      if (snap.planSid) return snap.planSid === row.PlanSID;
+      return (
+        typeof snap.planName === "string" &&
+        snap.planName.trim().toLowerCase() === existing.Name.trim().toLowerCase()
+      );
+    });
+
+    if (syncedTerms.length > 0) {
+      await prisma.$transaction(
+        syncedTerms.map((term) => {
+          const prev = (term.Snapshot ?? {}) as unknown as Partial<PlanSnapshotData>;
+          const nextSnapshot: PlanSnapshotData = {
+            ...(prev as PlanSnapshotData),
+            planSid: row.PlanSID,
+            planName: row.Name,
+            bestFor: row.BestFor,
+            limits: {
+              maxInstitutes: row.MaxInstitutes,
+              maxDepartments: row.MaxDepartments,
+              maxStudents: row.MaxStudents,
+              maxMentors: row.MaxMentors,
+            },
+            aiFeatures: {
+              aiVoiceCheckIn: row.AiVoiceCheckIn === 1,
+              aiFeedbackPolish: row.AiFeedbackPolish === 1,
+              aiWhatsappUpdates: row.AiWhatsappUpdates === 1,
+              aiAdminChat: row.AiAdminChat === 1,
+            },
+            mentoraFeatures: {
+              featCoreMentoring: row.FeatCoreMentoring === 1,
+              featCsvImport: row.FeatCsvImport === 1,
+              featMentorMapping: row.FeatMentorMapping === 1,
+              featAttendance: row.FeatAttendance === 1,
+              featEmailReminders: row.FeatEmailReminders === 1,
+              featPrintRecords: row.FeatPrintRecords === 1,
+              featReportsAnalytics: row.FeatReportsAnalytics === 1,
+            },
+          };
+
+          return prisma.subscriptionTerms.update({
+            where: { TermID: term.TermID },
+            data: {
+              Snapshot: nextSnapshot as unknown as Prisma.InputJsonValue,
+              UpdatedAt: now,
+            },
+          });
+        })
+      );
+    }
+
     revalidatePath("/");
     revalidatePath("/super-admin/subscriptions");
+    revalidatePath("/admin", "layout");
+    revalidatePath("/admin/subscription");
+    revalidatePath("/mentor", "layout");
+    revalidatePath("/student", "layout");
 
-    return NextResponse.json({ plan: mapPlanRowToDTO(row) });
+    return NextResponse.json({
+      plan: mapPlanRowToDTO(row),
+      syncedActiveColleges: syncedTerms.length,
+    });
   } catch (error) {
     console.error("Failed to update subscription plan:", error);
     return NextResponse.json(
@@ -92,7 +168,7 @@ export async function DELETE(
 
     const existing = await prisma.subscriptionPlans.findUnique({
       where: { PlanSID: sid },
-      select: { PlanID: true },
+      select: { PlanID: true, Name: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Plan not found" }, { status: 404 });
