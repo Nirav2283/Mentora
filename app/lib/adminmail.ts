@@ -20,9 +20,11 @@ export async function sendAdminWelcomeEmail(
   email: string,
   name: string,
   collegeName: string,
-  token: string
+  token: string,
+  baseUrl?: string
 ) {
-  const verificationUrl = `${process.env.WEB_URL}/api/auth/verify-email?token=${token}`;
+  const appUrl = (baseUrl || process.env.WEB_URL || "").replace(/\/+$/, "");
+  const verificationUrl = `${appUrl}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
   const transporter = createTransporter();
   const safeName = escapeEmailHtml(name);
   const safeCollege = escapeEmailHtml(collegeName);
@@ -39,7 +41,7 @@ export async function sendAdminWelcomeEmail(
         Hi <strong style="color:#1a1a1a;">${safeName}</strong>, once you confirm <strong style="color:#1a1a1a;">${escapeEmailHtml(email)}</strong>, your administrator account for <strong style="color:#1a1a1a;">${safeCollege}</strong> will be ready to use.
       </p>
       <p style="margin:0 0 6px; font-size:14px; color:#4b5563; line-height:1.6;">
-        Click the button below to verify your email address (this link expires in 1 hour):
+        Click the button below to verify your email address (this link expires in 24 hours):
       </p>
 
       ${mentoraButton(verificationUrl, "Confirm Email Address")}

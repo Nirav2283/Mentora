@@ -83,7 +83,10 @@ function PlanCtaButton({ plan }: { plan: SubscriptionPlanDTO }) {
 
   if (plan.CtaType === "TRY_FREE") {
     return (
-      <Link href="/register" className={className}>
+      <Link
+        href={`/register?plan=${encodeURIComponent(plan.PlanSID)}`}
+        className={className}
+      >
         Try Free
       </Link>
     );

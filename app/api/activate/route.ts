@@ -174,8 +174,35 @@ export async function POST(request: NextRequest) {
     }
 
     const data = parsed.data;
-    const normalizedEmail = data.officialEmail.toLowerCase();
+    const normalizedCollegeEmail = data.officialEmail.toLowerCase();
+    const normalizedAdminEmail = (data.adminEmail || data.officialEmail).toLowerCase();
     const normalizedCode = data.collegeCode.toUpperCase();
+    const normalizedWebsite = data.website
+      ? /^https?:\/\//i.test(data.website)
+        ? data.website
+        : `https://${data.website}`
+      : null;
+
+    const combinedAddress =
+      data.address?.trim() ||
+      [
+        data.addressLine1,
+        data.addressLine2,
+        data.city,
+        data.state && data.pinCode
+          ? `${data.state} - ${data.pinCode}`
+          : data.state || data.pinCode,
+        data.country || "India",
+      ]
+        .filter(Boolean)
+        .join(", ");
+
+    if (!combinedAddress || combinedAddress.length < 4) {
+      return NextResponse.json(
+        { error: "Please provide a valid campus address." },
+        { status: 400 }
+      );
+    }
 
     const existingCode = await prisma.colleges.findUnique({
       where: { CollegeCode: normalizedCode },
@@ -188,7 +215,7 @@ export async function POST(request: NextRequest) {
     }
 
     const existingUser = await prisma.users.findUnique({
-      where: { Email: normalizedEmail },
+      where: { Email: normalizedAdminEmail },
     });
     if (existingUser) {
       return NextResponse.json(
@@ -214,10 +241,19 @@ export async function POST(request: NextRequest) {
           where: { CollegeID: collegeId },
           data: {
             CollegeName: data.collegeName,
-            Email: normalizedEmail,
-            OfficialEmailNormalized: normalizedEmail,
+            ShortName: data.shortName?.trim() || null,
+            InstitutionType: data.institutionType?.trim() || null,
+            Website: normalizedWebsite,
+            Email: normalizedCollegeEmail,
+            OfficialEmailNormalized: normalizedCollegeEmail,
             Phone: data.phone,
-            Address: data.address,
+            Address: combinedAddress,
+            AddressLine1: data.addressLine1?.trim() || null,
+            AddressLine2: data.addressLine2?.trim() || null,
+            City: data.city?.trim() || null,
+            State: data.state?.trim() || null,
+            PinCode: data.pinCode?.trim() || null,
+            Country: data.country?.trim() || "India",
             SubscriptionStatus: "ACTIVE",
             LifecycleStatus: "ACTIVE",
             SubscriptionEndsAt: termEndsAt,
@@ -228,11 +264,20 @@ export async function POST(request: NextRequest) {
           data: {
             CollegeSID: generateUniqueSID(SchemaCodes.College),
             CollegeName: data.collegeName,
+            ShortName: data.shortName?.trim() || null,
             CollegeCode: normalizedCode,
-            Email: normalizedEmail,
-            OfficialEmailNormalized: normalizedEmail,
+            InstitutionType: data.institutionType?.trim() || null,
+            Website: normalizedWebsite,
+            Email: normalizedCollegeEmail,
+            OfficialEmailNormalized: normalizedCollegeEmail,
             Phone: data.phone,
-            Address: data.address,
+            Address: combinedAddress,
+            AddressLine1: data.addressLine1?.trim() || null,
+            AddressLine2: data.addressLine2?.trim() || null,
+            City: data.city?.trim() || null,
+            State: data.state?.trim() || null,
+            PinCode: data.pinCode?.trim() || null,
+            Country: data.country?.trim() || "India",
             ActivityStatusID: ActivityStatusIds.ACTIVE,
             SubscriptionStatus: "ACTIVE",
             LifecycleStatus: "ACTIVE",
@@ -247,8 +292,8 @@ export async function POST(request: NextRequest) {
           UserSID: generateUniqueSID(SchemaCodes.User),
           CollegeID: collegeId,
           Name: data.adminName,
-          Email: normalizedEmail,
-          MobileNo: data.phone,
+          Email: normalizedAdminEmail,
+          MobileNo: data.adminPhone?.trim() || data.phone,
           RoleID: RoleIds.ADMIN,
           AccountStatusID: AccountStatusIds.ACTIVE,
           EmailVerified: 1,

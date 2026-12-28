@@ -203,12 +203,68 @@ export const MentorFormSchema = z.object({
 });
 
 // --- College Registration & Auth Schemas ---
+export const INSTITUTION_TYPE_OPTIONS = [
+  { value: "Private University", label: "Private University", hint: "Established by state legislature act" },
+  { value: "State University", label: "State University", hint: "Public university funded by state government" },
+  { value: "Central University", label: "Central University", hint: "Established by an Act of Parliament" },
+  { value: "Deemed University", label: "Deemed University", hint: "Deemed-to-be university recognized by UGC" },
+  { value: "Autonomous College", label: "Autonomous College", hint: "Independent curriculum & academic autonomy" },
+  { value: "Affiliated College", label: "Affiliated College", hint: "Affiliated with a parent university" },
+  { value: "Technical / Engineering Institute", label: "Technical / Engineering Institute", hint: "AICTE/technical degree institution" },
+  { value: "Polytechnic / Diploma", label: "Polytechnic / Diploma", hint: "Diploma & vocational engineering college" },
+  { value: "Arts / Science / Commerce College", label: "Arts / Science / Commerce College", hint: "General higher education college" },
+  { value: "Other", label: "Other", hint: "Other educational institution" },
+] as const;
+
+export const INDIAN_STATES = [
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+  "Andaman and Nicobar Islands",
+  "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Jammu and Kashmir",
+  "Ladakh",
+  "Lakshadweep",
+  "Puducherry",
+] as const;
+
 export const CollegeRegisterSchema = z.object({
   CollegeName: z
     .string()
     .trim()
     .min(3, "College name must be at least 3 characters")
     .max(150, "College name must not exceed 150 characters"),
+  ShortName: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(2, "Short display name must be at least 2 characters").max(60).optional()
+  ),
   CollegeCode: z
     .string()
     .trim()
@@ -218,21 +274,70 @@ export const CollegeRegisterSchema = z.object({
       /^[a-zA-Z0-9_-]+$/,
       "Institution code can only contain letters, numbers, hyphens, and underscores"
     ),
+  InstitutionType: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(80).optional()
+  ),
+  Website: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .max(255)
+      .refine(
+        (v) => /^https?:\/\/.+/i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(v),
+        "Enter a valid website URL (e.g. https://www.college.edu.in)"
+      )
+      .optional()
+  ),
   Email: emailSchema,
   Phone: phoneSchema,
   Address: z.preprocess(
     emptyToUndefined,
     z
       .string()
-      .min(10, "Campus address must be at least 10 characters")
+      .min(5, "Campus address must be at least 5 characters")
       .max(500, "Campus address must not exceed 500 characters")
       .optional()
+  ),
+  AddressLine1: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(3, "Address line 1 must be at least 3 characters").max(200).optional()
+  ),
+  AddressLine2: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(200).optional()
+  ),
+  City: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(2, "City is required").max(100).optional()
+  ),
+  State: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(2, "State is required").max(100).optional()
+  ),
+  PinCode: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, "Enter a valid 6-digit PIN code")
+      .optional()
+  ),
+  Country: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(80).optional()
+  ),
+  PlanSID: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(60).optional()
   ),
 });
 
 export const SetupAdminSchema = z.object({
   Name: nameSchema,
   Email: emailSchema,
+  MobileNo: z.preprocess(emptyToUndefined, phoneSchema.optional()),
   Password: strongPasswordSchema,
   CollegeSID: createSidSchema(
     "Invalid college ID",

@@ -475,16 +475,41 @@ export const sendActivationEmailSchema = z.object({
 export const completeActivationSchema = z.object({
   token: z.string().trim().min(10, "Invalid activation token"),
   collegeName: z.string().trim().min(2, "College name is required").max(180),
+  shortName: z.string().trim().max(60).optional().nullable(),
   collegeCode: z
     .string()
     .trim()
     .min(2, "College code is required")
     .max(30)
     .regex(/^[A-Za-z0-9_-]+$/, "College code may only contain letters, numbers, - and _"),
+  institutionType: z.string().trim().max(80).optional().nullable(),
+  website: z
+    .string()
+    .trim()
+    .max(255)
+    .optional()
+    .nullable()
+    .refine(
+      (v) => !v || /^https?:\/\/.+/i.test(v) || /^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(v),
+      "Enter a valid website URL (e.g. https://www.college.edu.in)"
+    ),
   officialEmail: z.string().trim().email("Valid official college email is required").max(160),
   phone: z.string().trim().min(7, "Phone number is required").max(25),
-  address: z.string().trim().min(4, "Address is required").max(500),
+  address: z.string().trim().max(500).optional().nullable(),
+  addressLine1: z.string().trim().max(200).optional().nullable(),
+  addressLine2: z.string().trim().max(200).optional().nullable(),
+  city: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  pinCode: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine((v) => !v || /^\d{6}$/.test(v), "Enter a valid 6-digit PIN code"),
+  country: z.string().trim().max(80).optional().nullable(),
   adminName: z.string().trim().min(2, "Admin name is required").max(120),
+  adminEmail: z.string().trim().email("Valid admin email is required").max(160).optional().nullable(),
+  adminPhone: z.string().trim().max(25).optional().nullable(),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")

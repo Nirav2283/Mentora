@@ -53,10 +53,19 @@ model Colleges {
   CollegeID               Int                     @id @default(autoincrement())
   CollegeSID              String                  @unique
   CollegeName             String
+  ShortName               String?
   CollegeCode             String                  @unique
+  InstitutionType         String?
+  Website                 String?
   Email                   String?
   Phone                   String?
   Address                 String?
+  AddressLine1            String?
+  AddressLine2            String?
+  City                    String?
+  State                   String?
+  PinCode                 String?
+  Country                 String?                 @default("India")
   ActivityStatusID        Int                     @default(1)
   CreatedAt               DateTime                @default(now())
   UpdatedAt               DateTime                @updatedAt

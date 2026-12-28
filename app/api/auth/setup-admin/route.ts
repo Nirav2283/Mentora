@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { Name, Email, Password, CollegeSID } = parsed.data;
+    const { Name, Email, MobileNo, Password, CollegeSID } = parsed.data;
     const normalizedEmail = Email.trim().toLowerCase();
 
     const cookieStore = await cookies();
@@ -77,6 +77,7 @@ export async function POST(req: Request) {
           UserSID: generateUniqueSID(SchemaCodes.User),
           Name: Name.trim(),
           Email: normalizedEmail,
+          MobileNo: MobileNo?.trim() || null,
           RoleID: RoleIds.ADMIN,
           CollegeID: college.CollegeID,
           AccountStatusID: AccountStatusIds.ACTIVE,
@@ -91,7 +92,7 @@ export async function POST(req: Request) {
             create: {
               VerificationTokenSID: generateUniqueSID(SchemaCodes.EmailVerificationToken),
               TokenHash: verifyTokenHash,
-              ExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+              ExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
             },
           },
         },
@@ -108,8 +109,14 @@ export async function POST(req: Request) {
     cookieStore.delete("setup_admin_token");
 
     try {
-      const verifyUrl = `${process.env.WEB_URL || new URL(req.url).origin}/api/auth/verify-email?token=${verifyToken}`;
-      await sendAdminWelcomeEmail(admin.Email, admin.Name, college.CollegeName, verifyUrl);
+      const baseUrl = process.env.WEB_URL || new URL(req.url).origin;
+      await sendAdminWelcomeEmail(
+        admin.Email,
+        admin.Name,
+        college.CollegeName,
+        verifyToken,
+        baseUrl
+      );
     } catch (mailError) {
       console.error("Failed to send verification email:", mailError);
     }
