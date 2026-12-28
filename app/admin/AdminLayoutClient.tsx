@@ -6,6 +6,10 @@ import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import AdminAiChat from "@/app/components/AdminAiChat";
 import { PlanEntitlementsProvider } from "@/app/components/PlanEntitlementsProvider";
+import {
+  PlanExpiredPopup,
+  type ExpiredPlanInfo,
+} from "@/app/admin/components/PlanExpiredPopup";
 import type { CollegeEntitlements } from "@/app/lib/entitlementTypes";
 import { Logout } from "../actions/logout";
 import { Button } from "@/app/components/ui/button";
@@ -36,10 +40,14 @@ function AdminLayoutContent({
   children,
   user,
   entitlements,
+  sessionSid,
+  expiredPlanInfo,
 }: {
   children: React.ReactNode;
   user: any;
   entitlements: CollegeEntitlements;
+  sessionSid: string | null;
+  expiredPlanInfo: ExpiredPlanInfo;
 }) {
   const { startNavigation } = useNavProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -202,6 +210,7 @@ function AdminLayoutContent({
           <AdminAiChat collegeName={user?.collegeName} />
         </div>
       )}
+      <PlanExpiredPopup sessionSid={sessionSid} info={expiredPlanInfo} />
     </div>
   );
 }
@@ -210,14 +219,23 @@ export default function AdminLayoutClient({
   children,
   user,
   entitlements,
+  sessionSid,
+  expiredPlanInfo,
 }: {
   children: React.ReactNode;
   user: any;
   entitlements: CollegeEntitlements;
+  sessionSid: string | null;
+  expiredPlanInfo: ExpiredPlanInfo;
 }) {
   return (
     <PlanEntitlementsProvider entitlements={entitlements}>
-      <AdminLayoutContent user={user} entitlements={entitlements}>
+      <AdminLayoutContent
+        user={user}
+        entitlements={entitlements}
+        sessionSid={sessionSid}
+        expiredPlanInfo={expiredPlanInfo}
+      >
         {children}
       </AdminLayoutContent>
     </PlanEntitlementsProvider>
