@@ -1,11 +1,9 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { AlertTriangle, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { getSessionUser, isCollegeAccessBlocked } from "@/app/lib/auth";
 import { Logout } from "@/app/actions/logout";
-import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
-import { Badge } from "@/app/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
@@ -25,46 +23,77 @@ export default async function WorkspaceSuspendedPage() {
     redirect("/super-admin/dashboard");
   }
 
-  const status = (
-    sessionUser.college?.SubscriptionStatus || "SUSPENDED"
-  ).toUpperCase();
+  const statusLabel = "Unavailable";
+  const heading = "Workspace temporarily unavailable";
+  const description =
+    "Access to your institution's mentoring portal is currently paused. Please contact your College Administrator for assistance.";
+
+  const accentBarClass = "bg-primary";
+  const dotClass = "bg-primary";
+  const labelColorClass = "text-foreground";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-6">
-      <Card className="w-full max-w-md rounded-2xl shadow-lg">
-        <CardContent className="p-8 text-center space-y-5">
-          <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-            <AlertTriangle className="size-7" />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background font-sans p-4 sm:p-6">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
+        <div className={`h-1 w-full ${accentBarClass}`} />
+
+        <div className="p-6 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
+            <img
+              src="/Mentora.png"
+              alt="Mentora"
+              className="h-7 w-auto object-contain"
+            />
+            <span
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider ${labelColorClass}`}
+            >
+              <span className={`size-2 rounded-full ${dotClass}`} />
+              {statusLabel}
+            </span>
           </div>
 
-          <div className="space-y-2">
-            <Badge variant="destructive">{status}</Badge>
-            <h1 className="text-xl font-bold text-foreground">
-              Workspace Temporarily Unavailable
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {heading}
             </h1>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              Access for{" "}
-              <span className="font-semibold text-foreground">
-                {sessionUser.college?.CollegeName || "your institution"}
-              </span>{" "}
-              is currently paused
-              {status === "CANCELLED"
-                ? " because the subscription has been cancelled."
-                : " due to a pending subscription payment or administrative hold."}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Your mentoring records are safe. Please contact your College Administrator to restore access.
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {description}
             </p>
           </div>
 
-          <form action={Logout}>
-            <Button type="submit" variant="outline" className="w-full gap-2">
+          <dl className="divide-y divide-border rounded-xl border border-border bg-background text-sm">
+            <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+              <dt className="text-muted-foreground">Institution</dt>
+              <dd className="text-right font-medium text-foreground">
+                {sessionUser.college?.CollegeName || "Your institution"}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+              <dt className="text-muted-foreground">Signed in as</dt>
+              <dd className="truncate text-right font-medium text-foreground">
+                {sessionUser.Email}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+              <dt className="text-muted-foreground">Role</dt>
+              <dd className="text-right text-xs font-medium uppercase tracking-wide text-foreground">
+                {sessionUser.Role}
+              </dd>
+            </div>
+          </dl>
+
+          <p className="text-xs text-muted-foreground">
+            All mentoring records remain safe and will be available once your administrator restores access.
+          </p>
+
+          <form action={Logout} className="pt-1">
+            <Button type="submit" className="w-full gap-2">
               <LogOut className="size-4" />
               Sign Out
             </Button>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

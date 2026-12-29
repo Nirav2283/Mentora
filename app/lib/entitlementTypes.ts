@@ -16,7 +16,7 @@ export type FeatureKey =
 export interface CollegeEntitlements {
   hasActivePlan: boolean;
   planName: string | null;
-  billingCycle: "Monthly" | "Yearly" | null;
+  billingCycle: "Weekly" | "Monthly" | "Yearly" | null;
   endsAt: string | null;
   limits: {
     maxInstitutes: number;

@@ -278,6 +278,10 @@ export const CollegeRegisterSchema = z.object({
     emptyToUndefined,
     z.string().trim().max(80).optional()
   ),
+  UniversityTypeID: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce.number().int().positive().optional()
+  ),
   Website: z.preprocess(
     emptyToUndefined,
     z
@@ -315,6 +319,10 @@ export const CollegeRegisterSchema = z.object({
   State: z.preprocess(
     emptyToUndefined,
     z.string().trim().min(2, "State is required").max(100).optional()
+  ),
+  StateID: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce.number().int().positive().optional()
   ),
   PinCode: z.preprocess(
     emptyToUndefined,

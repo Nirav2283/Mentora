@@ -233,6 +233,51 @@ export async function POST(request: NextRequest) {
 
     const sessionToken = crypto.randomUUID();
 
+    // Resolve valid UniversityTypeID / StateID foreign keys if provided (or match by name)
+    let resolvedUniversityTypeId: number | null = null;
+    let resolvedInstitutionTypeName: string | null = data.institutionType?.trim() || null;
+    if (data.universityTypeId) {
+      const ut = await prisma.universityTypes.findUnique({
+        where: { UniversityTypeID: data.universityTypeId },
+        select: { UniversityTypeID: true, TypeName: true },
+      }).catch(() => null);
+      if (ut) {
+        resolvedUniversityTypeId = ut.UniversityTypeID;
+        resolvedInstitutionTypeName = ut.TypeName;
+      }
+    } else if (resolvedInstitutionTypeName) {
+      const ut = await prisma.universityTypes.findFirst({
+        where: { TypeName: { equals: resolvedInstitutionTypeName, mode: "insensitive" } },
+        select: { UniversityTypeID: true, TypeName: true },
+      }).catch(() => null);
+      if (ut) {
+        resolvedUniversityTypeId = ut.UniversityTypeID;
+        resolvedInstitutionTypeName = ut.TypeName;
+      }
+    }
+
+    let resolvedStateId: number | null = null;
+    let resolvedStateName: string | null = data.state?.trim() || null;
+    if (data.stateId) {
+      const st = await prisma.states.findUnique({
+        where: { StateID: data.stateId },
+        select: { StateID: true, StateName: true },
+      }).catch(() => null);
+      if (st) {
+        resolvedStateId = st.StateID;
+        resolvedStateName = st.StateName;
+      }
+    } else if (resolvedStateName) {
+      const st = await prisma.states.findFirst({
+        where: { StateName: { equals: resolvedStateName, mode: "insensitive" } },
+        select: { StateID: true, StateName: true },
+      }).catch(() => null);
+      if (st) {
+        resolvedStateId = st.StateID;
+        resolvedStateName = st.StateName;
+      }
+    }
+
     await prisma.$transaction(async (tx) => {
       let collegeId = order.CollegeID;
 
@@ -242,7 +287,8 @@ export async function POST(request: NextRequest) {
           data: {
             CollegeName: data.collegeName,
             ShortName: data.shortName?.trim() || null,
-            InstitutionType: data.institutionType?.trim() || null,
+            InstitutionType: resolvedInstitutionTypeName,
+            UniversityTypeID: resolvedUniversityTypeId,
             Website: normalizedWebsite,
             Email: normalizedCollegeEmail,
             OfficialEmailNormalized: normalizedCollegeEmail,
@@ -251,7 +297,8 @@ export async function POST(request: NextRequest) {
             AddressLine1: data.addressLine1?.trim() || null,
             AddressLine2: data.addressLine2?.trim() || null,
             City: data.city?.trim() || null,
-            State: data.state?.trim() || null,
+            State: resolvedStateName,
+            StateID: resolvedStateId,
             PinCode: data.pinCode?.trim() || null,
             Country: data.country?.trim() || "India",
             SubscriptionStatus: "ACTIVE",
@@ -266,7 +313,8 @@ export async function POST(request: NextRequest) {
             CollegeName: data.collegeName,
             ShortName: data.shortName?.trim() || null,
             CollegeCode: normalizedCode,
-            InstitutionType: data.institutionType?.trim() || null,
+            InstitutionType: resolvedInstitutionTypeName,
+            UniversityTypeID: resolvedUniversityTypeId,
             Website: normalizedWebsite,
             Email: normalizedCollegeEmail,
             OfficialEmailNormalized: normalizedCollegeEmail,
@@ -275,7 +323,8 @@ export async function POST(request: NextRequest) {
             AddressLine1: data.addressLine1?.trim() || null,
             AddressLine2: data.addressLine2?.trim() || null,
             City: data.city?.trim() || null,
-            State: data.state?.trim() || null,
+            State: resolvedStateName,
+            StateID: resolvedStateId,
             PinCode: data.pinCode?.trim() || null,
             Country: data.country?.trim() || "India",
             ActivityStatusID: ActivityStatusIds.ACTIVE,

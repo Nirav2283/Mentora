@@ -29,10 +29,7 @@ import {
   getIncludedFeatureLabels,
   type PlanSnapshotData,
 } from "@/app/lib/billingSchema";
-import {
-  INDIAN_STATES,
-  INSTITUTION_TYPE_OPTIONS,
-} from "@/app/lib/validation";
+import type { StateOption, UniversityTypeOption } from "@/app/lib/collegeLookups";
 
 interface ActivationPayload {
   isExistingCollege?: boolean;
@@ -110,7 +107,13 @@ function digits10(raw: string): string {
   return d.length > 10 ? d.slice(-10) : d;
 }
 
-export function ActivateClient() {
+export function ActivateClient({
+  universityTypes,
+  states,
+}: {
+  universityTypes: UniversityTypeOption[];
+  states: StateOption[];
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
@@ -132,6 +135,7 @@ export function ActivateClient() {
     shortName: "",
     collegeCode: "",
     institutionType: "",
+    universityTypeId: undefined as number | undefined,
     website: "",
     officialEmail: "",
     phone: "",
@@ -139,6 +143,7 @@ export function ActivateClient() {
     addressLine2: "",
     city: "",
     state: "Gujarat",
+    stateId: states.find((s) => s.name.toLowerCase() === "gujarat")?.id ?? undefined,
     pinCode: "",
     country: "India",
   });
@@ -180,6 +185,7 @@ export function ActivateClient() {
             data.order.collegeCode ||
             suggestCode(data.order.buyerInstitution || ""),
           institutionType: "",
+          universityTypeId: undefined,
           website: "",
           officialEmail: data.invite.recipientEmail || "",
           phone: phone10,
@@ -187,6 +193,12 @@ export function ActivateClient() {
           addressLine2: "",
           city: "",
           state: snap.billingState || "Gujarat",
+          stateId:
+            states.find(
+              (s) =>
+                s.name.toLowerCase() ===
+                (snap.billingState || "Gujarat").toLowerCase()
+            )?.id ?? undefined,
           pinCode: (snap.billingPinCode || "").replace(/\D/g, "").slice(0, 6),
           country: "India",
         });
@@ -210,9 +222,8 @@ export function ActivateClient() {
 
   const selectedTypeMeta = useMemo(
     () =>
-      INSTITUTION_TYPE_OPTIONS.find((t) => t.value === college.institutionType) ||
-      null,
-    [college.institutionType]
+      universityTypes.find((t) => t.name === college.institutionType) || null,
+    [universityTypes, college.institutionType]
   );
 
   const fullAdminName = [admin.firstName, admin.middleName, admin.lastName]
@@ -340,6 +351,7 @@ export function ActivateClient() {
           shortName: college.shortName.trim() || null,
           collegeCode: college.collegeCode.trim().toUpperCase(),
           institutionType: college.institutionType.trim() || null,
+          universityTypeId: college.universityTypeId ?? null,
           website: college.website.trim() || null,
           officialEmail: college.officialEmail.trim(),
           phone: college.phone.replace(/\D/g, ""),
@@ -347,6 +359,7 @@ export function ActivateClient() {
           addressLine2: college.addressLine2.trim() || null,
           city: college.city.trim(),
           state: college.state.trim(),
+          stateId: college.stateId ?? null,
           pinCode: college.pinCode.trim(),
           country: college.country.trim() || "India",
           adminName: fullAdminName,
@@ -770,23 +783,34 @@ export function ActivateClient() {
                           Institution Type <RequiredStar />
                         </Label>
                         <ThemedSelect
+                          searchable
+                          searchPlaceholder="Search university / college type..."
+                          emptyText="No matching institution type"
                           value={college.institutionType}
-                          onChange={(val) =>
-                            setCollege((p) => ({ ...p, institutionType: val }))
-                          }
+                          onChange={(val) => {
+                            const matched = universityTypes.find((t) => t.name === val);
+                            setCollege((p) => ({
+                              ...p,
+                              institutionType: val,
+                              universityTypeId: matched?.id ?? undefined,
+                            }));
+                          }}
                           placeholder="Select institution type..."
-                          options={INSTITUTION_TYPE_OPTIONS.map((t) => ({
-                            value: t.value,
-                            label: t.label,
+                          options={universityTypes.map((t) => ({
+                            value: t.name,
+                            label: t.name,
+                            keywords: t.description || t.code,
                           }))}
                         />
                         {selectedTypeMeta && (
                           <p className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground">
                             <span>Selected Type:</span>
                             <Badge variant="secondary" className="font-semibold">
-                              {selectedTypeMeta.label}
+                              {selectedTypeMeta.name}
                             </Badge>
-                            <span>— {selectedTypeMeta.hint}</span>
+                            {selectedTypeMeta.description && (
+                              <span>— {selectedTypeMeta.description}</span>
+                            )}
                           </p>
                         )}
                         {fieldErrors.institutionType && (
@@ -933,12 +957,23 @@ export function ActivateClient() {
                             State <RequiredStar />
                           </Label>
                           <ThemedSelect
+                            searchable
+                            searchPlaceholder="Search state or union territory..."
+                            emptyText="No matching state"
                             value={college.state}
-                            onChange={(val) => setCollege((p) => ({ ...p, state: val }))}
+                            onChange={(val) => {
+                              const matched = states.find((s) => s.name === val);
+                              setCollege((p) => ({
+                                ...p,
+                                state: val,
+                                stateId: matched?.id ?? undefined,
+                              }));
+                            }}
                             placeholder="Select state..."
-                            options={INDIAN_STATES.map((st) => ({
-                              value: st,
-                              label: st,
+                            options={states.map((st) => ({
+                              value: st.name,
+                              label: st.name,
+                              keywords: st.code,
                             }))}
                           />
                           {fieldErrors.state && (

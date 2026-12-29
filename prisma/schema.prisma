@@ -48,6 +48,28 @@ model LearnerTypes {
   PreMentoringIntakes PreMentoringIntakes[]
 }
 
+model UniversityTypes {
+  UniversityTypeID Int        @id @default(autoincrement())
+  TypeCode         String     @unique
+  TypeName         String     @unique
+  Description      String?
+  DisplayOrder     Int        @default(0)
+  IsActive         Int        @default(1)
+  CreatedAt        DateTime   @default(now())
+  Colleges         Colleges[]
+}
+
+model States {
+  StateID      Int        @id @default(autoincrement())
+  StateCode    String     @unique
+  StateName    String     @unique
+  Country      String     @default("India")
+  DisplayOrder Int        @default(0)
+  IsActive     Int        @default(1)
+  CreatedAt    DateTime   @default(now())
+  Colleges     Colleges[]
+}
+
 /// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model Colleges {
   CollegeID               Int                     @id @default(autoincrement())
@@ -56,6 +78,7 @@ model Colleges {
   ShortName               String?
   CollegeCode             String                  @unique
   InstitutionType         String?
+  UniversityTypeID        Int?
   Website                 String?
   Email                   String?
   Phone                   String?
@@ -64,6 +87,7 @@ model Colleges {
   AddressLine2            String?
   City                    String?
   State                   String?
+  StateID                 Int?
   PinCode                 String?
   Country                 String?                 @default("India")
   ActivityStatusID        Int                     @default(1)
@@ -80,6 +104,8 @@ model Colleges {
   OwnerUserID             Int?
   BillingOrders           BillingOrders[]
   ActivityStatus          ActivityStatuses        @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  UniversityType          UniversityTypes?        @relation(fields: [UniversityTypeID], references: [UniversityTypeID])
+  StateRef                States?                 @relation(fields: [StateID], references: [StateID])
   Departments             Departments[]
   Institutes              Institutes[]
   Mentors                 Mentors[]
@@ -94,6 +120,8 @@ model Colleges {
   @@index([CleanupEligibleAt])
   @@index([LifecycleStatus])
   @@index([OfficialEmailNormalized])
+  @@index([UniversityTypeID])
+  @@index([StateID])
 }
 
 model Institutes {

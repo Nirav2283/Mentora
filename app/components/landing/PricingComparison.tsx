@@ -115,6 +115,26 @@ function PlanPriceDisplay({
   plan: SubscriptionPlanDTO;
   billingView: "Monthly" | "Yearly";
 }) {
+  const isWeekly = plan.BillingPeriod?.toLowerCase().includes("week");
+  if (isWeekly) {
+    return (
+      <div className="mt-3 flex items-baseline justify-center gap-0.5">
+        <span
+          className="m-tabular text-3xl font-bold tracking-tight lg:text-4xl"
+          style={{ color: "var(--m-ink)" }}
+        >
+          {formatNumericRupee(plan.PriceLabel)}
+        </span>
+        <span
+          className="text-sm font-medium"
+          style={{ color: "var(--m-muted)" }}
+        >
+          /week
+        </span>
+      </div>
+    );
+  }
+
   if (billingView === "Monthly") {
     return (
       <div className="mt-3 flex items-baseline justify-center gap-0.5">

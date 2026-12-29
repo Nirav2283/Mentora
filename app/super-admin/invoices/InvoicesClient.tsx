@@ -325,9 +325,14 @@ export function InvoicesClient() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="text-sm font-medium">
-                      {inv.PlanSnapshot?.planName} ({inv.PlanSnapshot?.billingCycle})
+                    <div className="text-sm font-medium text-foreground">
+                      {inv.PlanSnapshot?.planName || "—"}
                     </div>
+                    {inv.PlanSnapshot?.billingCycle && (
+                      <div className="text-xs text-muted-foreground">
+                        ({inv.PlanSnapshot.billingCycle})
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="font-bold text-sm">
