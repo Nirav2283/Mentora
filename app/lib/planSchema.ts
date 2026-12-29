@@ -41,7 +41,7 @@ export const planInputSchema = z.object({
       message: "Enter digits only for Original Price (e.g. 12000)",
     })
     .transform((val) => (val ? val.replace(/,/g, "") : null)),
-  billingPeriod: z.enum(["Monthly", "Yearly"]).default("Monthly"),
+  billingPeriod: z.enum(["Weekly", "Monthly", "Yearly"]).default("Monthly"),
   displayOrder: z.coerce.number().int().min(0).max(999).default(0),
   ctaType: z.enum(["TRY_FREE", "DEMO"]).default("DEMO"),
   isPopular: z.boolean().default(false),
@@ -176,8 +176,18 @@ export function formatPlanLimit(value: number, singular: string, plural: string)
   return `${value.toLocaleString("en-IN")} ${value === 1 ? singular : plural}`;
 }
 
-export function normalizeBillingPeriod(period: string): "Monthly" | "Yearly" {
-  return period.toLowerCase().includes("year") ? "Yearly" : "Monthly";
+export function normalizeBillingPeriod(period: string): "Weekly" | "Monthly" | "Yearly" {
+  const lower = period.toLowerCase();
+  if (lower.includes("week")) return "Weekly";
+  if (lower.includes("year")) return "Yearly";
+  return "Monthly";
+}
+
+export function getBillingDurationDays(billingPeriod: string): number {
+  const norm = normalizeBillingPeriod(billingPeriod);
+  if (norm === "Weekly") return 7;
+  if (norm === "Yearly") return 365;
+  return 30;
 }
 
 export function formatNumericRupee(priceValue: string): string {
@@ -188,10 +198,11 @@ export function formatNumericRupee(priceValue: string): string {
   return clean ? `₹${clean}` : "₹0";
 }
 
-export function getBillingSuffix(billingPeriod: string): "/month" | "/year" {
-  return normalizeBillingPeriod(billingPeriod) === "Yearly"
-    ? "/year"
-    : "/month";
+export function getBillingSuffix(billingPeriod: string): "/week" | "/month" | "/year" {
+  const norm = normalizeBillingPeriod(billingPeriod);
+  if (norm === "Weekly") return "/week";
+  if (norm === "Yearly") return "/year";
+  return "/month";
 }
 
 export function getYearlyPricing(

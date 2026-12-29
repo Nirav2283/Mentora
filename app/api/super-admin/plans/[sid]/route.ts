@@ -5,6 +5,7 @@ import { prisma } from "@/app/lib/prisma";
 import { isValidSID, SchemaCodes } from "@/app/lib/schemaCodes";
 import {
   mapPlanRowToDTO,
+  normalizeBillingPeriod,
   planInputSchema,
   planInputToDbFlags,
 } from "@/app/lib/planSchema";
@@ -97,6 +98,9 @@ export async function PATCH(
             planSid: row.PlanSID,
             planName: row.Name,
             bestFor: row.BestFor,
+            ...(row.CtaType === "TRY_FREE" || Number(prev.negotiatedPriceInr ?? 0) === 0
+              ? { billingCycle: normalizeBillingPeriod(row.BillingPeriod) }
+              : {}),
             limits: {
               maxInstitutes: row.MaxInstitutes,
               maxDepartments: row.MaxDepartments,

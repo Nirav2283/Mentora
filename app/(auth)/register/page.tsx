@@ -1,5 +1,6 @@
 import React from "react";
 import { prisma } from "@/app/lib/prisma";
+import { getCollegeLookupOptions } from "@/app/lib/collegeLookups";
 import { mapPlanRowToDTO, type SubscriptionPlanDTO } from "@/app/lib/planSchema";
 import { CollegeRegisterWizard } from "./CollegeRegisterWizard";
 
@@ -47,10 +48,14 @@ export default async function RegisterPage(props: {
     }
   }
 
+  const { universityTypes, states } = await getCollegeLookupOptions();
+
   return (
     <CollegeRegisterWizard
       selectedPlan={selectedPlan}
       explicitSelection={explicitSelection}
+      universityTypes={universityTypes}
+      states={states}
     />
   );
 }

@@ -6,7 +6,9 @@ import { toast } from "sonner";
 import {
   Ban,
   Building2,
+  Check,
   CheckCircle2,
+  Eye,
   GraduationCap,
   Loader2,
   PauseCircle,
@@ -36,11 +38,58 @@ import { trackedFetch } from "@/app/lib/trackedFetch";
 export interface CollegeRow {
   CollegeSID: string;
   CollegeName: string;
+  ShortName: string | null;
   CollegeCode: string;
+  InstitutionType: string | null;
+  Website: string | null;
+  Email: string | null;
+  Phone: string | null;
+  Address: string | null;
+  AddressLine1: string | null;
+  AddressLine2: string | null;
+  City: string | null;
+  State: string | null;
+  PinCode: string | null;
+  Country: string | null;
+  CreatedAt: string;
   IsActive: boolean;
   SubscriptionStatus: string;
+  SubscriptionEndsAt: string | null;
+  instituteCount: number;
+  departmentCount: number;
   studentCount: number;
   mentorCount: number;
+  selectedPlan: {
+    planName: string;
+    billingCycle: string | null;
+    status: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    priceInr: number | null;
+    invoiceNumber: string | null;
+    limits: {
+      maxInstitutes: number;
+      maxDepartments: number;
+      maxStudents: number;
+      maxMentors: number;
+    } | null;
+    features: string[];
+  } | null;
+}
+
+function fmtDate(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function fmtLimit(val: number): string {
+  return val === -1 ? "Unlimited" : val.toLocaleString("en-IN");
 }
 
 type StatusAction = "SUSPEND" | "CANCEL" | "REACTIVATE";
@@ -69,6 +118,7 @@ export function CollegesClient({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  const [viewingCollege, setViewingCollege] = useState<CollegeRow | null>(null);
   const [pendingAction, setPendingAction] = useState<{
     college: CollegeRow;
     action: StatusAction;
@@ -84,6 +134,9 @@ export function CollegesClient({
       (c) =>
         c.CollegeName.toLowerCase().includes(q) ||
         c.CollegeCode.toLowerCase().includes(q) ||
+        (c.selectedPlan?.planName || "").toLowerCase().includes(q) ||
+        (c.Email || "").toLowerCase().includes(q) ||
+        (c.City || "").toLowerCase().includes(q) ||
         c.SubscriptionStatus.toLowerCase().includes(q)
     );
   }, [colleges, searchQuery]);
@@ -131,7 +184,14 @@ export function CollegesClient({
       }
       setColleges((prev) =>
         prev.map((c) =>
-          c.CollegeSID === pendingAction.college.CollegeSID ? data.college : c
+          c.CollegeSID === pendingAction.college.CollegeSID
+            ? {
+              ...c,
+              IsActive: data.college?.IsActive ?? c.IsActive,
+              SubscriptionStatus:
+                data.college?.SubscriptionStatus ?? c.SubscriptionStatus,
+            }
+            : c
         )
       );
       toast.success(data.message || "College status updated");
@@ -207,6 +267,7 @@ export function CollegesClient({
                 <TableRow className="bg-muted/50">
                   <TableHead>Code</TableHead>
                   <TableHead>College</TableHead>
+                  <TableHead>Plan</TableHead>
                   <TableHead>Students</TableHead>
                   <TableHead>Mentors</TableHead>
                   <TableHead>Status</TableHead>
@@ -235,6 +296,24 @@ export function CollegesClient({
                         </div>
                       </TableCell>
                       <TableCell>
+                        {college.selectedPlan ? (
+                          <div className="flex flex-col items-start gap-0.5">
+                            <div className="text-sm font-medium text-foreground">
+                              {college.selectedPlan.planName}
+                            </div>
+
+
+                            {college.selectedPlan.billingCycle && (
+                              <span className="text-[12px] text-muted-foreground">
+                                ({college.selectedPlan.billingCycle})
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">No Plan</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
                           <GraduationCap className="size-4 text-muted-foreground" />
                           {college.studentCount.toLocaleString()}
@@ -251,6 +330,17 @@ export function CollegesClient({
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setViewingCollege(college)}
+                            title="View Details"
+                            aria-label={`View ${college.CollegeName}`}
+                            className="size-8 text-muted-foreground hover:text-foreground"
+                          >
+                            <Eye className="size-4" />
+                          </Button>
                           {isBlocked ? (
                             <Button
                               type="button"
@@ -313,6 +403,288 @@ export function CollegesClient({
           </>
         )}
       </Card>
+
+      {/* View College Full Details Modal */}
+      <SuperAdminModal
+        open={Boolean(viewingCollege)}
+        onClose={() => setViewingCollege(null)}
+        maxWidthClass="max-w-2xl"
+        title={viewingCollege?.CollegeName || "College Details"}
+        description={
+          viewingCollege
+            ? `${viewingCollege.CollegeCode}${viewingCollege.InstitutionType ? ` · ${viewingCollege.InstitutionType}` : ""}`
+            : undefined
+        }
+        footer={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setViewingCollege(null)}
+          >
+            Close
+          </Button>
+        }
+      >
+        {viewingCollege && (
+          <div className="space-y-5 text-sm">
+            {/* Usage Summary */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Institutes
+                </p>
+                <p className="text-lg font-bold text-foreground">
+                  {viewingCollege.instituteCount.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Departments
+                </p>
+                <p className="text-lg font-bold text-foreground">
+                  {viewingCollege.departmentCount.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Students
+                </p>
+                <p className="text-lg font-bold text-foreground">
+                  {viewingCollege.studentCount.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Mentors
+                </p>
+                <p className="text-lg font-bold text-foreground">
+                  {viewingCollege.mentorCount.toLocaleString("en-IN")}
+                </p>
+              </div>
+            </div>
+
+            {/* Selected Plan Details */}
+            <div className="rounded-xl border border-border p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Selected Plan & Subscription
+                </h3>
+                <Badge variant={getBadgeProps(viewingCollege).variant}>
+                  {getBadgeProps(viewingCollege).label}
+                </Badge>
+              </div>
+
+              {viewingCollege.selectedPlan ? (
+                <>
+                  <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Plan</dt>
+                      <dd className="font-semibold text-foreground">
+                        {viewingCollege.selectedPlan.planName}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Billing Cycle</dt>
+                      <dd className="font-semibold text-foreground">
+                        {viewingCollege.selectedPlan.billingCycle || "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Price</dt>
+                      <dd className="font-semibold text-foreground">
+                        {viewingCollege.selectedPlan.priceInr !== null
+                          ? `₹${viewingCollege.selectedPlan.priceInr.toLocaleString("en-IN")}`
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Term Start</dt>
+                      <dd className="font-medium text-foreground">
+                        {fmtDate(viewingCollege.selectedPlan.startsAt)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Term End</dt>
+                      <dd className="font-medium text-foreground">
+                        {fmtDate(viewingCollege.selectedPlan.endsAt)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Invoice No.</dt>
+                      <dd className="font-mono text-xs font-semibold text-foreground">
+                        {viewingCollege.selectedPlan.invoiceNumber || "—"}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {viewingCollege.selectedPlan.limits && (
+                    <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 text-xs sm:grid-cols-4">
+                      <div className="space-y-0.5">
+                        <p className="text-muted-foreground">Max Institutes</p>
+                        <p className="text-sm font-bold text-foreground">
+                          {fmtLimit(viewingCollege.selectedPlan.limits.maxInstitutes)}
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-muted-foreground">Max Depts</p>
+                        <p className="text-sm font-bold text-foreground">
+                          {fmtLimit(viewingCollege.selectedPlan.limits.maxDepartments)}
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-muted-foreground">Max Students</p>
+                        <p className="text-sm font-bold text-foreground">
+                          {fmtLimit(viewingCollege.selectedPlan.limits.maxStudents)}
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-muted-foreground">Max Mentors</p>
+                        <p className="text-sm font-bold text-foreground">
+                          {fmtLimit(viewingCollege.selectedPlan.limits.maxMentors)}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {viewingCollege.selectedPlan.features.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Included Modules ({viewingCollege.selectedPlan.features.length})
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {viewingCollege.selectedPlan.features.map((label) => (
+                          <span
+                            key={label}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 px-2 py-0.5 text-[11px] font-medium text-foreground"
+                          >
+                            <Check className="size-3 text-emerald-600" />
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No subscription plan assigned to this college yet.
+                </p>
+              )}
+            </div>
+
+            {/* Institution Information */}
+            <div className="rounded-xl border border-border p-4 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Institution Details
+              </h3>
+              <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Short Name</dt>
+                  <dd className="font-medium text-foreground">
+                    {viewingCollege.ShortName || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Institution Type</dt>
+                  <dd className="font-medium text-foreground">
+                    {viewingCollege.InstitutionType || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Official Email</dt>
+                  <dd className="font-medium text-foreground">
+                    {viewingCollege.Email || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Phone</dt>
+                  <dd className="font-medium text-foreground">
+                    {viewingCollege.Phone || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Website</dt>
+                  <dd className="font-medium text-foreground break-all">
+                    {viewingCollege.Website ? (
+                      <a
+                        href={viewingCollege.Website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary hover:underline"
+                      >
+                        {viewingCollege.Website}
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Registered On</dt>
+                  <dd className="font-medium text-foreground">
+                    {fmtDate(viewingCollege.CreatedAt)}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Address */}
+            <div className="rounded-xl border border-border p-4 space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Campus Address
+              </h3>
+              {viewingCollege.AddressLine1 || viewingCollege.City || viewingCollege.State ? (
+                <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                  {viewingCollege.AddressLine1 && (
+                    <div className="sm:col-span-2">
+                      <dt className="text-xs text-muted-foreground">Address Line 1</dt>
+                      <dd className="font-medium text-foreground">
+                        {viewingCollege.AddressLine1}
+                      </dd>
+                    </div>
+                  )}
+                  {viewingCollege.AddressLine2 && (
+                    <div className="sm:col-span-2">
+                      <dt className="text-xs text-muted-foreground">Address Line 2</dt>
+                      <dd className="font-medium text-foreground">
+                        {viewingCollege.AddressLine2}
+                      </dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="text-xs text-muted-foreground">City</dt>
+                    <dd className="font-medium text-foreground">
+                      {viewingCollege.City || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">State</dt>
+                    <dd className="font-medium text-foreground">
+                      {viewingCollege.State || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">PIN Code</dt>
+                    <dd className="font-medium text-foreground">
+                      {viewingCollege.PinCode || "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Country</dt>
+                    <dd className="font-medium text-foreground">
+                      {viewingCollege.Country || "India"}
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="text-sm text-foreground">
+                  {viewingCollege.Address || "—"}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+      </SuperAdminModal>
 
       {/* Suspend / Cancel / Reactivate Modal */}
       <SuperAdminModal

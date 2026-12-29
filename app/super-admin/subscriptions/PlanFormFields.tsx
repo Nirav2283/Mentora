@@ -24,6 +24,12 @@ const CTA_OPTIONS = [
   { value: "TRY_FREE", label: "Try Free" },
 ];
 
+const BILLING_PERIOD_OPTIONS = [
+  { value: "Weekly", label: "Weekly (7 days — ideal for Free Pilot)" },
+  { value: "Monthly", label: "Monthly (30 days)" },
+  { value: "Yearly", label: "Yearly (365 days)" },
+];
+
 function RequiredStar() {
   return (
     <span className="ml-0.5 font-semibold text-red-600" aria-hidden="true">
@@ -86,8 +92,34 @@ export function PlanFormFields({
 
 
           <div className="space-y-1.5">
+            <Label htmlFor={`${idPrefix}-period`}>
+              Plan Duration / Billing Period <RequiredStar />
+            </Label>
+            <ThemedSelect
+              id={`${idPrefix}-period`}
+              value={value.billingPeriod}
+              onChange={(val) =>
+                update(
+                  "billingPeriod",
+                  val === "Weekly" || val === "Yearly" ? val : "Monthly"
+                )
+              }
+              options={BILLING_PERIOD_OPTIONS}
+              placeholder="Select duration..."
+            />
+            <p className="text-xs text-muted-foreground">
+              {value.billingPeriod === "Weekly"
+                ? "New sign-ups automatically get a 7-day term. Set price to 0 + Try Free for a free pilot."
+                : value.billingPeriod === "Yearly"
+                  ? "New sign-ups get a 365-day term."
+                  : "New sign-ups get a 30-day term."}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
             <Label htmlFor={`${idPrefix}-price`}>
-              Monthly Price (₹) <RequiredStar />
+              {value.billingPeriod === "Weekly" ? "Weekly Price (₹)" : "Monthly Price (₹)"}{" "}
+              <RequiredStar />
             </Label>
             <div className="flex items-center">
               <span className="inline-flex h-10 items-center rounded-l-md border border-r-0 border-input bg-muted px-3 text-sm font-semibold text-muted-foreground">
@@ -98,7 +130,7 @@ export function PlanFormFields({
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
-                placeholder="e.g. 1000 or 0"
+                placeholder="e.g. 0 for Free Pilot"
                 value={value.priceLabel}
                 onChange={(e) => {
                   const digitsOnly = e.target.value.replace(/[^0-9]/g, "");
@@ -109,9 +141,10 @@ export function PlanFormFields({
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Monthly view:{" "}
+              {value.billingPeriod === "Weekly" ? "Weekly view:" : "Monthly view:"}{" "}
               <span className="font-semibold text-foreground">
-                {formatNumericRupee(value.priceLabel || "0")}/month
+                {formatNumericRupee(value.priceLabel || "0")}
+                {value.billingPeriod === "Weekly" ? "/week" : "/month"}
               </span>
             </p>
           </div>

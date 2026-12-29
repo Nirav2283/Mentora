@@ -432,13 +432,13 @@ export function FinalCtaSection({
 export function Footer({ onOpenVideo }: { onOpenVideo: () => void }) {
   return (
     <footer
-      className="border-t"
+      className="relative overflow-hidden border-t"
       style={{
         backgroundColor: "var(--m-paper)",
         borderColor: "var(--m-rule)",
       }}
     >
-      <div className="mx-auto max-w-[1320px] px-5 py-14 sm:px-8 sm:py-16">
+      <div className="relative z-10 mx-auto max-w-[1320px] px-5 pt-14 pb-2 sm:px-8 sm:pt-16 sm:pb-3">
         <div
           className="flex flex-col items-start justify-between gap-4 border-b pb-10 sm:flex-row sm:items-center"
           style={{ borderColor: "var(--m-rule)" }}
@@ -529,6 +529,18 @@ export function Footer({ onOpenVideo }: { onOpenVideo: () => void }) {
         <p className="text-[13px]" style={{ color: "var(--m-muted)" }}>
           © 2026 Mentora. Student Mentoring Management System.
         </p>
+      </div>
+
+      {/* Giant cropped watermark logo at bottom edge (trimmed to visible bounds of 2172x724 asset) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none w-full overflow-hidden leading-none"
+      >
+        <img
+          src="/Mentora.png"
+          alt=""
+          className="block w-[112%] max-w-none -ml-[6%] -mt-[7%] -mb-[8.5%] h-auto object-contain opacity-[0.06] grayscale"
+        />
       </div>
     </footer>
   );

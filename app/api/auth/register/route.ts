@@ -3,7 +3,11 @@ import { cookies } from "next/headers";
 import { prisma } from "@/app/lib/prisma";
 import { CollegeRegisterSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { buildPlanSnapshot } from "@/app/lib/billingSchema";
-import { mapPlanRowToDTO } from "@/app/lib/planSchema";
+import {
+  getBillingDurationDays,
+  mapPlanRowToDTO,
+  normalizeBillingPeriod,
+} from "@/app/lib/planSchema";
 import {
   ActivityStatusIds,
   SchemaCodes,
@@ -27,12 +31,14 @@ export async function POST(req: Request) {
       ShortName,
       CollegeCode,
       InstitutionType,
+      UniversityTypeID,
       Website,
       Address,
       AddressLine1,
       AddressLine2,
       City,
       State,
+      StateID,
       PinCode,
       Country,
       Email,
@@ -99,8 +105,56 @@ export async function POST(req: Request) {
         });
 
     const now = new Date();
+    const trialDays = selectedPlanRow
+      ? getBillingDurationDays(selectedPlanRow.BillingPeriod)
+      : 30;
     const trialEndsAt = new Date(now);
-    trialEndsAt.setDate(trialEndsAt.getDate() + 30);
+    trialEndsAt.setDate(trialEndsAt.getDate() + trialDays);
+
+    // Resolve valid UniversityTypeID / StateID foreign keys if provided (or match by name)
+    let resolvedUniversityTypeId: number | null = null;
+    let resolvedInstitutionTypeName: string | null = InstitutionType?.trim() || null;
+    if (UniversityTypeID) {
+      const ut = await prisma.universityTypes.findUnique({
+        where: { UniversityTypeID },
+        select: { UniversityTypeID: true, TypeName: true },
+      }).catch(() => null);
+      if (ut) {
+        resolvedUniversityTypeId = ut.UniversityTypeID;
+        resolvedInstitutionTypeName = ut.TypeName;
+      }
+    } else if (resolvedInstitutionTypeName) {
+      const ut = await prisma.universityTypes.findFirst({
+        where: { TypeName: { equals: resolvedInstitutionTypeName, mode: "insensitive" } },
+        select: { UniversityTypeID: true, TypeName: true },
+      }).catch(() => null);
+      if (ut) {
+        resolvedUniversityTypeId = ut.UniversityTypeID;
+        resolvedInstitutionTypeName = ut.TypeName;
+      }
+    }
+
+    let resolvedStateId: number | null = null;
+    let resolvedStateName: string | null = State?.trim() || null;
+    if (StateID) {
+      const st = await prisma.states.findUnique({
+        where: { StateID },
+        select: { StateID: true, StateName: true },
+      }).catch(() => null);
+      if (st) {
+        resolvedStateId = st.StateID;
+        resolvedStateName = st.StateName;
+      }
+    } else if (resolvedStateName) {
+      const st = await prisma.states.findFirst({
+        where: { StateName: { equals: resolvedStateName, mode: "insensitive" } },
+        select: { StateID: true, StateName: true },
+      }).catch(() => null);
+      if (st) {
+        resolvedStateId = st.StateID;
+        resolvedStateName = st.StateName;
+      }
+    }
 
     const college = await prisma.$transaction(async (tx) => {
       const created = await tx.colleges.create({
@@ -109,7 +163,8 @@ export async function POST(req: Request) {
           CollegeName: CollegeName.trim(),
           ShortName: ShortName?.trim() || null,
           CollegeCode: normalizedCode,
-          InstitutionType: InstitutionType?.trim() || null,
+          InstitutionType: resolvedInstitutionTypeName,
+          UniversityTypeID: resolvedUniversityTypeId,
           Website: normalizedWebsite,
           Email: normalizedEmail,
           OfficialEmailNormalized: normalizedEmail,
@@ -117,7 +172,8 @@ export async function POST(req: Request) {
           AddressLine1: AddressLine1?.trim() || null,
           AddressLine2: AddressLine2?.trim() || null,
           City: City?.trim() || null,
-          State: State?.trim() || null,
+          State: resolvedStateName,
+          StateID: resolvedStateId,
           PinCode: PinCode?.trim() || null,
           Country: Country?.trim() || "India",
           Phone: Phone.trim(),
@@ -130,7 +186,11 @@ export async function POST(req: Request) {
 
       if (selectedPlanRow) {
         const dto = mapPlanRowToDTO(selectedPlanRow);
-        const snap = buildPlanSnapshot(dto, "Monthly", 0);
+        const snap = buildPlanSnapshot(
+          dto,
+          normalizeBillingPeriod(selectedPlanRow.BillingPeriod),
+          0
+        );
         await tx.subscriptionTerms.create({
           data: {
             TermSID: generateUniqueSID(SchemaCodes.SubscriptionTerm),

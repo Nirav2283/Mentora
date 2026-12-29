@@ -29,16 +29,16 @@ import {
   MENTORA_FEATURE_OPTIONS,
   formatNumericRupee,
   formatPlanLimit,
+  getBillingDurationDays,
   getBillingSuffix,
   type SubscriptionPlanDTO,
 } from "@/app/lib/planSchema";
 import {
   CollegeRegisterSchema,
-  INDIAN_STATES,
-  INSTITUTION_TYPE_OPTIONS,
   SetupAdminSchema,
   getZodFieldErrors,
 } from "@/app/lib/validation";
+import type { StateOption, UniversityTypeOption } from "@/app/lib/collegeLookups";
 
 type WizardStep = 1 | 2 | 3;
 
@@ -74,9 +74,13 @@ function suggestCode(name: string): string {
 export function CollegeRegisterWizard({
   selectedPlan,
   explicitSelection,
+  universityTypes,
+  states,
 }: {
   selectedPlan: SubscriptionPlanDTO | null;
   explicitSelection: boolean;
+  universityTypes: UniversityTypeOption[];
+  states: StateOption[];
 }) {
   const { navigate } = useNavProgress();
   const [step, setStep] = useState<WizardStep>(1);
@@ -94,6 +98,7 @@ export function CollegeRegisterWizard({
     ShortName: "",
     CollegeCode: "",
     InstitutionType: "",
+    UniversityTypeID: undefined as number | undefined,
     Website: "",
     Email: "",
     Phone: "",
@@ -101,6 +106,7 @@ export function CollegeRegisterWizard({
     AddressLine2: "",
     City: "",
     State: "Gujarat",
+    StateID: states.find((s) => s.name.toLowerCase() === "gujarat")?.id ?? undefined,
     PinCode: "",
     Country: "India",
   });
@@ -117,9 +123,8 @@ export function CollegeRegisterWizard({
 
   const selectedTypeMeta = useMemo(
     () =>
-      INSTITUTION_TYPE_OPTIONS.find((t) => t.value === college.InstitutionType) ||
-      null,
-    [college.InstitutionType]
+      universityTypes.find((t) => t.name === college.InstitutionType) || null,
+    [universityTypes, college.InstitutionType]
   );
 
   const includedFeatures = useMemo(() => {
@@ -439,7 +444,7 @@ export function CollegeRegisterWizard({
                         </span>
                         <span className="text-xs text-muted-foreground">
                           {selectedPlan.CtaType === "TRY_FREE"
-                            ? "/ 30-day pilot"
+                            ? `/ ${getBillingDurationDays(selectedPlan.BillingPeriod)}-day pilot`
                             : getBillingSuffix(selectedPlan.BillingPeriod)}
                         </span>
                       </div>
@@ -629,23 +634,34 @@ export function CollegeRegisterWizard({
                           Institution Type <RequiredStar />
                         </Label>
                         <ThemedSelect
+                          searchable
+                          searchPlaceholder="Search university / college type..."
+                          emptyText="No matching institution type"
                           value={college.InstitutionType}
-                          onChange={(val) =>
-                            setCollege({ ...college, InstitutionType: val })
-                          }
+                          onChange={(val) => {
+                            const matched = universityTypes.find((t) => t.name === val);
+                            setCollege({
+                              ...college,
+                              InstitutionType: val,
+                              UniversityTypeID: matched?.id ?? undefined,
+                            });
+                          }}
                           placeholder="Select institution type..."
-                          options={INSTITUTION_TYPE_OPTIONS.map((t) => ({
-                            value: t.value,
-                            label: t.label,
+                          options={universityTypes.map((t) => ({
+                            value: t.name,
+                            label: t.name,
+                            keywords: t.description || t.code,
                           }))}
                         />
                         {selectedTypeMeta && (
                           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground pt-0.5">
                             <span>Selected Type:</span>
                             <Badge variant="secondary" className="font-semibold">
-                              {selectedTypeMeta.label}
+                              {selectedTypeMeta.name}
                             </Badge>
-                            <span>— {selectedTypeMeta.hint}</span>
+                            {selectedTypeMeta.description && (
+                              <span>— {selectedTypeMeta.description}</span>
+                            )}
                           </p>
                         )}
                         {fieldErrors.InstitutionType && (
@@ -799,12 +815,23 @@ export function CollegeRegisterWizard({
                             State <RequiredStar />
                           </Label>
                           <ThemedSelect
+                            searchable
+                            searchPlaceholder="Search state or union territory..."
+                            emptyText="No matching state"
                             value={college.State}
-                            onChange={(val) => setCollege({ ...college, State: val })}
+                            onChange={(val) => {
+                              const matched = states.find((s) => s.name === val);
+                              setCollege({
+                                ...college,
+                                State: val,
+                                StateID: matched?.id ?? undefined,
+                              });
+                            }}
                             placeholder="Select state..."
-                            options={INDIAN_STATES.map((st) => ({
-                              value: st,
-                              label: st,
+                            options={states.map((st) => ({
+                              value: st.name,
+                              label: st.name,
+                              keywords: st.code,
                             }))}
                           />
                           {fieldErrors.State && (

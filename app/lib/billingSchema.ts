@@ -14,7 +14,7 @@ export interface ActiveCollegeTermSummary {
   termSid: string;
   planSid: string;
   planName: string;
-  billingCycle: "Monthly" | "Yearly";
+  billingCycle: "Weekly" | "Monthly" | "Yearly";
   paidPriceInr: number;
   startsAt: string;
   endsAt: string;
@@ -51,7 +51,7 @@ export function calculateUpgradeProration({
 }: {
   activeTerm: ActiveCollegeTermSummary;
   newPlanListPriceInr: number;
-  newBillingCycle: "Monthly" | "Yearly";
+  newBillingCycle: "Weekly" | "Monthly" | "Yearly";
   upgradeDateIso: string;
   mode: UpgradeTermMode;
 }): UpgradeProrationResult {
@@ -87,6 +87,8 @@ export function calculateUpgradeProration({
   const newEnd = new Date(upgradeMs);
   if (newBillingCycle === "Yearly") {
     newEnd.setUTCFullYear(newEnd.getUTCFullYear() + 1);
+  } else if (newBillingCycle === "Weekly") {
+    newEnd.setUTCDate(newEnd.getUTCDate() + 7);
   } else {
     newEnd.setUTCMonth(newEnd.getUTCMonth() + 1);
   }
@@ -135,7 +137,7 @@ export interface PlanSnapshotData extends InvoiceLegalMeta {
   planSid: string;
   planName: string;
   bestFor: string;
-  billingCycle: "Monthly" | "Yearly";
+  billingCycle: "Weekly" | "Monthly" | "Yearly";
   listPriceInr: number;
   negotiatedPriceInr: number;
   issueDate?: string;
@@ -336,7 +338,7 @@ export function amountInWordsInr(amount: number): string {
 
 export function buildPlanSnapshot(
   plan: SubscriptionPlanDTO,
-  billingCycle: "Monthly" | "Yearly",
+  billingCycle: "Weekly" | "Monthly" | "Yearly",
   negotiatedPriceInr: number
 ): PlanSnapshotData {
   const monthlyNum = Number(String(plan.PriceLabel || "0").replace(/,/g, "")) || 0;
@@ -408,7 +410,7 @@ export function getIncludedFeatureLabels(snapshot: PlanSnapshotData): {
 
 export const createBillingOrderSchema = z.object({
   planSid: z.string().trim().min(1, "Please select a subscription plan"),
-  billingCycle: z.enum(["Monthly", "Yearly"]).default("Yearly"),
+  billingCycle: z.enum(["Weekly", "Monthly", "Yearly"]).default("Yearly"),
   negotiatedAmountInr: z.coerce
     .number()
     .int()
@@ -483,6 +485,10 @@ export const completeActivationSchema = z.object({
     .max(30)
     .regex(/^[A-Za-z0-9_-]+$/, "College code may only contain letters, numbers, - and _"),
   institutionType: z.string().trim().max(80).optional().nullable(),
+  universityTypeId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce.number().int().positive().optional().nullable()
+  ),
   website: z
     .string()
     .trim()
@@ -500,6 +506,10 @@ export const completeActivationSchema = z.object({
   addressLine2: z.string().trim().max(200).optional().nullable(),
   city: z.string().trim().max(100).optional().nullable(),
   state: z.string().trim().max(100).optional().nullable(),
+  stateId: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? undefined : v),
+    z.coerce.number().int().positive().optional().nullable()
+  ),
   pinCode: z
     .string()
     .trim()

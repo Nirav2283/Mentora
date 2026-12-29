@@ -31,38 +31,58 @@ export default async function DashboardLayout({
 
   const rawSessionToken = (await cookies()).get("session")?.value || null;
 
-  const [entitlements, freshCollege, profileImageUrl, lastTerm, currentSession] =
-    await Promise.all([
-      getCollegeEntitlements(sessionUser.CollegeID),
-      prisma.colleges.findUnique({
-        where: { CollegeID: sessionUser.CollegeID },
-        select: {
-          CollegeName: true,
-          ActivityStatusID: true,
-          SubscriptionStatus: true,
-          SubscriptionEndsAt: true,
-        },
-      }),
-      createSignedProfileImageUrl(sessionUser.ProfileImagePath),
-      prisma.subscriptionTerms.findFirst({
-        where: { CollegeID: sessionUser.CollegeID },
-        orderBy: [{ EndsAt: "desc" }, { CreatedAt: "desc" }],
-        select: {
-          Status: true,
-          EndsAt: true,
-          Snapshot: true,
-        },
-      }),
-      rawSessionToken
-        ? prisma.userSessions.findFirst({
-            where: {
-              TokenHash: hashToken(rawSessionToken),
-              RevokedAt: null,
-            },
-            select: { SessionSID: true },
-          })
-        : Promise.resolve(null),
-    ]);
+  const [
+    entitlements,
+    freshCollege,
+    profileImageUrl,
+    lastTerm,
+    lastOrder,
+    currentSession,
+  ] = await Promise.all([
+    getCollegeEntitlements(sessionUser.CollegeID),
+    prisma.colleges.findUnique({
+      where: { CollegeID: sessionUser.CollegeID },
+      select: {
+        CollegeName: true,
+        CollegeCode: true,
+        ActivityStatusID: true,
+        SubscriptionStatus: true,
+        SubscriptionEndsAt: true,
+      },
+    }),
+    createSignedProfileImageUrl(sessionUser.ProfileImagePath),
+    prisma.subscriptionTerms.findFirst({
+      where: { CollegeID: sessionUser.CollegeID },
+      orderBy: [{ EndsAt: "desc" }, { CreatedAt: "desc" }],
+      select: {
+        Status: true,
+        StartsAt: true,
+        EndsAt: true,
+        Snapshot: true,
+        SourceOrderID: true,
+      },
+    }),
+    prisma.billingOrders.findFirst({
+      where: { CollegeID: sessionUser.CollegeID },
+      orderBy: { CreatedAt: "desc" },
+      select: {
+        InvoiceNumber: true,
+        AmountDueMinor: true,
+        TermStartsAt: true,
+        TermEndsAt: true,
+        PlanSnapshot: true,
+      },
+    }),
+    rawSessionToken
+      ? prisma.userSessions.findFirst({
+          where: {
+            TokenHash: hashToken(rawSessionToken),
+            RevokedAt: null,
+          },
+          select: { SessionSID: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
   const collegeName =
     freshCollege?.CollegeName ||
@@ -97,16 +117,37 @@ export default async function DashboardLayout({
       ? "SUSPENDED"
       : "EXPIRED";
 
-  const lastSnap = (lastTerm?.Snapshot ?? null) as unknown as Partial<PlanSnapshotData> | null;
+  const lastSnap = (lastTerm?.Snapshot ||
+    lastOrder?.PlanSnapshot ||
+    null) as unknown as Partial<PlanSnapshotData> | null;
   const expiredPlanInfo = {
     isExpired: isPlanExpired,
     collegeName,
+    collegeCode: freshCollege?.CollegeCode || null,
     planName: lastSnap?.planName || null,
+    billingCycle: lastSnap?.billingCycle || null,
+    startsAt:
+      lastTerm?.StartsAt?.toISOString() ||
+      lastOrder?.TermStartsAt?.toISOString() ||
+      null,
     endsAt:
       lastTerm?.EndsAt?.toISOString() ||
       freshCollege?.SubscriptionEndsAt?.toISOString() ||
+      lastOrder?.TermEndsAt?.toISOString() ||
       null,
+    invoiceNumber: lastOrder?.InvoiceNumber || null,
+    amountInr:
+      lastSnap?.negotiatedPriceInr !== undefined
+        ? Math.round(Number(lastSnap.negotiatedPriceInr))
+        : lastOrder
+          ? Math.round(lastOrder.AmountDueMinor / 100)
+          : null,
     status: effectiveStatus,
+    counts: {
+      students: entitlements.usage.students,
+      mentors: entitlements.usage.mentors,
+      departments: entitlements.usage.departments,
+    },
   };
 
   const user = {

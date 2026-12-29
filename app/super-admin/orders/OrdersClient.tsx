@@ -459,6 +459,11 @@ export function OrdersClient() {
                     <div className="text-sm font-medium text-foreground">
                       {order.PlanSnapshot?.planName || "—"}
                     </div>
+                    {order.PlanSnapshot?.billingCycle && (
+                      <div className="text-[13px] text-muted-foreground">
+                        ({order.PlanSnapshot.billingCycle})
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell>
                     <Badge
@@ -563,13 +568,12 @@ export function OrdersClient() {
                 {viewingOrder.Status}
               </Badge>
             }
-            description={`${viewingOrder.BuyerInstitution}${
-              isActivated
+            description={`${viewingOrder.BuyerInstitution}${isActivated
                 ? " · Account Activated"
                 : latestInvite
                   ? " · Activation Invite Sent"
                   : ""
-            }`}
+              }`}
             footer={
               <>
                 <Button
@@ -589,133 +593,133 @@ export function OrdersClient() {
             }
           >
             <div className="space-y-5 text-sm">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      College & Contact
-                    </p>
-                    <p className="font-semibold text-foreground">
-                      {viewingOrder.BuyerInstitution}
-                    </p>
-                    <p className="text-xs text-foreground">
-                      {viewingOrder.BuyerName}
-                    </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    College & Contact
+                  </p>
+                  <p className="font-semibold text-foreground">
+                    {viewingOrder.BuyerInstitution}
+                  </p>
+                  <p className="text-xs text-foreground">
+                    {viewingOrder.BuyerName}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {viewingOrder.BuyerEmailNormalized}
+                  </p>
+                  {viewingOrder.BuyerPhone ? (
                     <p className="text-xs text-muted-foreground">
-                      {viewingOrder.BuyerEmailNormalized}
+                      {viewingOrder.BuyerPhone}
                     </p>
-                    {viewingOrder.BuyerPhone ? (
-                      <p className="text-xs text-muted-foreground">
-                        {viewingOrder.BuyerPhone}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Plan & Pricing
-                    </p>
-                    <p className="font-semibold text-foreground">
-                      {viewingOrder.PlanSnapshot?.planName || "—"} (
-                      {viewingOrder.PlanSnapshot?.billingCycle || "Yearly"})
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      List Price: ₹{listInr.toLocaleString("en-IN")}
-                    </p>
-                    {discountInr > 0 ? (
-                      <p className="text-xs text-emerald-700">
-                        Discount: −₹{discountInr.toLocaleString("en-IN")}
-                      </p>
-                    ) : null}
-                    <p className="text-xs font-semibold text-foreground">
-                      Final Price: {formatInr(viewingOrder.AmountDueMinor)}
-                    </p>
-                  </div>
+                  ) : null}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Paid</p>
-                    <p className="mt-0.5 font-semibold text-emerald-700">
-                      {formatInr(verifiedMinor)}
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Plan & Pricing
+                  </p>
+                  <p className="font-semibold text-foreground">
+                    {viewingOrder.PlanSnapshot?.planName || "—"} (
+                    {viewingOrder.PlanSnapshot?.billingCycle || "Yearly"})
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    List Price: ₹{listInr.toLocaleString("en-IN")}
+                  </p>
+                  {discountInr > 0 ? (
+                    <p className="text-xs text-emerald-700">
+                      Discount: −₹{discountInr.toLocaleString("en-IN")}
                     </p>
-                  </div>
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Due</p>
-                    <p className="mt-0.5 font-semibold text-foreground">
-                      {formatInr(Math.max(0, viewingOrder.AmountDueMinor - verifiedMinor))}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Issue Date</p>
-                    <p className="mt-0.5 font-medium text-xs">
-                      {formatDate(viewingOrder.PlanSnapshot?.issueDate || viewingOrder.CreatedAt)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Due Date</p>
-                    <p className="mt-0.5 font-medium text-xs">
-                      {formatDate(viewingOrder.PlanSnapshot?.dueDate || viewingOrder.CreatedAt)}
-                    </p>
-                  </div>
+                  ) : null}
+                  <p className="text-xs font-semibold text-foreground">
+                    Final Price: {formatInr(viewingOrder.AmountDueMinor)}
+                  </p>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Term Start</p>
-                    <p className="mt-0.5 font-medium text-xs">
-                      {formatDate(viewingOrder.TermStartsAt)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border/60 p-3">
-                    <p className="text-[11px] text-muted-foreground">Term End</p>
-                    <p className="mt-0.5 font-medium text-xs">
-                      {formatDate(viewingOrder.TermEndsAt)}
-                    </p>
-                  </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Paid</p>
+                  <p className="mt-0.5 font-semibold text-emerald-700">
+                    {formatInr(verifiedMinor)}
+                  </p>
                 </div>
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Due</p>
+                  <p className="mt-0.5 font-semibold text-foreground">
+                    {formatInr(Math.max(0, viewingOrder.AmountDueMinor - verifiedMinor))}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Issue Date</p>
+                  <p className="mt-0.5 font-medium text-xs">
+                    {formatDate(viewingOrder.PlanSnapshot?.issueDate || viewingOrder.CreatedAt)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Due Date</p>
+                  <p className="mt-0.5 font-medium text-xs">
+                    {formatDate(viewingOrder.PlanSnapshot?.dueDate || viewingOrder.CreatedAt)}
+                  </p>
+                </div>
+              </div>
 
-                {limits ? (
-                  <div className="rounded-xl border border-border/60 p-4 space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Plan Capacity Limits
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-                      <div>
-                        <span className="text-muted-foreground">Institutes: </span>
-                        <span className="font-semibold">
-                          {limits.maxInstitutes === -1 ? "Unlimited" : limits.maxInstitutes}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Departments: </span>
-                        <span className="font-semibold">
-                          {limits.maxDepartments === -1 ? "Unlimited" : limits.maxDepartments}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Students: </span>
-                        <span className="font-semibold">
-                          {limits.maxStudents === -1 ? "Unlimited" : limits.maxStudents}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">Mentors: </span>
-                        <span className="font-semibold">
-                          {limits.maxMentors === -1 ? "Unlimited" : limits.maxMentors}
-                        </span>
-                      </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Term Start</p>
+                  <p className="mt-0.5 font-medium text-xs">
+                    {formatDate(viewingOrder.TermStartsAt)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border/60 p-3">
+                  <p className="text-[11px] text-muted-foreground">Term End</p>
+                  <p className="mt-0.5 font-medium text-xs">
+                    {formatDate(viewingOrder.TermEndsAt)}
+                  </p>
+                </div>
+              </div>
+
+              {limits ? (
+                <div className="rounded-xl border border-border/60 p-4 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Plan Capacity Limits
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                    <div>
+                      <span className="text-muted-foreground">Institutes: </span>
+                      <span className="font-semibold">
+                        {limits.maxInstitutes === -1 ? "Unlimited" : limits.maxInstitutes}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Departments: </span>
+                      <span className="font-semibold">
+                        {limits.maxDepartments === -1 ? "Unlimited" : limits.maxDepartments}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Students: </span>
+                      <span className="font-semibold">
+                        {limits.maxStudents === -1 ? "Unlimited" : limits.maxStudents}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Mentors: </span>
+                      <span className="font-semibold">
+                        {limits.maxMentors === -1 ? "Unlimited" : limits.maxMentors}
+                      </span>
                     </div>
                   </div>
-                ) : null}
+                </div>
+              ) : null}
 
-                {viewingOrder.Notes ? (
-                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-xs">
-                    <span className="font-bold text-muted-foreground uppercase tracking-wider">
-                      Notes:{" "}
-                    </span>
-                    <span className="text-foreground">{viewingOrder.Notes}</span>
-                  </div>
-                ) : null}
+              {viewingOrder.Notes ? (
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-3 text-xs">
+                  <span className="font-bold text-muted-foreground uppercase tracking-wider">
+                    Notes:{" "}
+                  </span>
+                  <span className="text-foreground">{viewingOrder.Notes}</span>
+                </div>
+              ) : null}
             </div>
           </SuperAdminModal>
         );
@@ -754,273 +758,273 @@ export function OrdersClient() {
       >
         {editingOrder ? (
           <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label>
-                      Plan <RequiredStar />
-                    </Label>
-                    <ThemedSelect
-                      value={editForm.planSid}
-                      onChange={(val) => {
-                        const listAmt = calcListPriceInr(
-                          val,
-                          editForm.billingCycle,
-                          plans
-                        );
-                        setEditForm((p) => ({
-                          ...p,
-                          planSid: val,
-                          negotiatedAmountInr: String(listAmt),
-                        }));
-                      }}
-                      options={plans.map((p) => ({
-                        value: p.PlanSID,
-                        label: `${p.Name} (₹${calcListPriceInr(p.PlanSID, editForm.billingCycle, plans).toLocaleString("en-IN")}/${editForm.billingCycle === "Yearly" ? "yr" : "mo"})`,
-                      }))}
-                      placeholder="Select plan..."
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label>
+                  Plan <RequiredStar />
+                </Label>
+                <ThemedSelect
+                  value={editForm.planSid}
+                  onChange={(val) => {
+                    const listAmt = calcListPriceInr(
+                      val,
+                      editForm.billingCycle,
+                      plans
+                    );
+                    setEditForm((p) => ({
+                      ...p,
+                      planSid: val,
+                      negotiatedAmountInr: String(listAmt),
+                    }));
+                  }}
+                  options={plans.map((p) => ({
+                    value: p.PlanSID,
+                    label: `${p.Name} (₹${calcListPriceInr(p.PlanSID, editForm.billingCycle, plans).toLocaleString("en-IN")}/${editForm.billingCycle === "Yearly" ? "yr" : "mo"})`,
+                  }))}
+                  placeholder="Select plan..."
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>
+                  Billing Cycle <RequiredStar />
+                </Label>
+                <ThemedSelect
+                  value={editForm.billingCycle}
+                  onChange={(val) => {
+                    const cycle = val === "Monthly" ? "Monthly" : "Yearly";
+                    const listAmt = calcListPriceInr(
+                      editForm.planSid,
+                      cycle,
+                      plans
+                    );
+                    setEditForm((p) => ({
+                      ...p,
+                      billingCycle: cycle,
+                      negotiatedAmountInr: String(listAmt),
+                    }));
+                  }}
+                  options={[
+                    { value: "Yearly", label: "Yearly" },
+                    { value: "Monthly", label: "Monthly" },
+                  ]}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Negotiated Final Price (₹) <RequiredStar /></Label>
+                <Input
+                  type="number"
+                  min={0}
+                  required
+                  value={editForm.negotiatedAmountInr}
+                  onChange={(e) =>
+                    setEditForm((p) => ({
+                      ...p,
+                      negotiatedAmountInr: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>College / Institution Name <RequiredStar /></Label>
+                <Input
+                  required
+                  value={editForm.buyerInstitution}
+                  onChange={(e) =>
+                    setEditForm((p) => ({
+                      ...p,
+                      buyerInstitution: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Contact Person <RequiredStar /></Label>
+                <Input
+                  required
+                  value={editForm.buyerName}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, buyerName: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Billing Email <RequiredStar /></Label>
+                <Input
+                  type="email"
+                  required
+                  value={editForm.buyerEmail}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, buyerEmail: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Phone</Label>
+                <Input
+                  value={editForm.buyerPhone}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, buyerPhone: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label>Issue Date <RequiredStar /></Label>
+                <Input
+                  type="date"
+                  required
+                  value={editForm.issueDate}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, issueDate: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Due Date <RequiredStar /></Label>
+                <Input
+                  type="date"
+                  required
+                  value={editForm.dueDate}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, dueDate: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Term Start <RequiredStar /></Label>
+                <Input
+                  type="date"
+                  required
+                  value={editForm.termStartsAt}
+                  onChange={(e) =>
+                    setEditForm((p) => ({
+                      ...p,
+                      termStartsAt: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Term End <RequiredStar /></Label>
+                <Input
+                  type="date"
+                  required
+                  value={editForm.termEndsAt}
+                  onChange={(e) =>
+                    setEditForm((p) => ({ ...p, termEndsAt: e.target.value }))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Notes</Label>
+              <Input
+                value={editForm.notes}
+                onChange={(e) =>
+                  setEditForm((p) => ({ ...p, notes: e.target.value }))
+                }
+              />
+            </div>
+
+            <details className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
+              <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground select-none">
+                Optional: Legal Billing, PO, GST & TDS
+              </summary>
+              <div className="mt-3 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label>Legal Billing Name (Trust)</Label>
+                    <Input
+                      value={editForm.legalBillingName}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, legalBillingName: e.target.value }))
+                      }
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>
-                      Billing Cycle <RequiredStar />
-                    </Label>
-                    <ThemedSelect
-                      value={editForm.billingCycle}
-                      onChange={(val) => {
-                        const cycle = val === "Monthly" ? "Monthly" : "Yearly";
-                        const listAmt = calcListPriceInr(
-                          editForm.planSid,
-                          cycle,
-                          plans
-                        );
-                        setEditForm((p) => ({
-                          ...p,
-                          billingCycle: cycle,
-                          negotiatedAmountInr: String(listAmt),
-                        }));
-                      }}
-                      options={[
-                        { value: "Yearly", label: "Yearly" },
-                        { value: "Monthly", label: "Monthly" },
-                      ]}
+                  <div className="space-y-1">
+                    <Label>Buyer GSTIN</Label>
+                    <Input
+                      value={editForm.buyerGstin}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, buyerGstin: e.target.value.toUpperCase() }))
+                      }
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>Negotiated Final Price (₹) <RequiredStar /></Label>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <Label>PO Number</Label>
+                    <Input
+                      value={editForm.poNumber}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, poNumber: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>PO Date</Label>
+                    <Input
+                      type="date"
+                      value={editForm.poDate}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, poDate: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Quotation No.</Label>
+                    <Input
+                      value={editForm.quotationNumber}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, quotationNumber: e.target.value }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <Label>TDS Deducted (₹)</Label>
                     <Input
                       type="number"
                       min={0}
-                      required
-                      value={editForm.negotiatedAmountInr}
+                      value={editForm.tdsAmountInr}
                       onChange={(e) =>
-                        setEditForm((p) => ({
-                          ...p,
-                          negotiatedAmountInr: e.target.value,
-                        }))
+                        setEditForm((p) => ({ ...p, tdsAmountInr: e.target.value }))
                       }
                     />
                   </div>
+                  <div className="space-y-1">
+                    <Label>TDS Cert. Ref.</Label>
+                    <Input
+                      value={editForm.tdsCertificateRef}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, tdsCertificateRef: e.target.value }))
+                      }
+                    />
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2 text-xs font-medium mt-5">
+                    <input
+                      type="checkbox"
+                      checked={editForm.gstEnabled}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, gstEnabled: e.target.checked }))
+                      }
+                      className="size-4 accent-primary"
+                    />
+                    <span>GST (18%)</span>
+                  </label>
                 </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>College / Institution Name <RequiredStar /></Label>
-                    <Input
-                      required
-                      value={editForm.buyerInstitution}
-                      onChange={(e) =>
-                        setEditForm((p) => ({
-                          ...p,
-                          buyerInstitution: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Contact Person <RequiredStar /></Label>
-                    <Input
-                      required
-                      value={editForm.buyerName}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, buyerName: e.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>Billing Email <RequiredStar /></Label>
-                    <Input
-                      type="email"
-                      required
-                      value={editForm.buyerEmail}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, buyerEmail: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Phone</Label>
-                    <Input
-                      value={editForm.buyerPhone}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, buyerPhone: e.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                  <div className="space-y-1.5">
-                    <Label>Issue Date <RequiredStar /></Label>
-                    <Input
-                      type="date"
-                      required
-                      value={editForm.issueDate}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, issueDate: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Due Date <RequiredStar /></Label>
-                    <Input
-                      type="date"
-                      required
-                      value={editForm.dueDate}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, dueDate: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Term Start <RequiredStar /></Label>
-                    <Input
-                      type="date"
-                      required
-                      value={editForm.termStartsAt}
-                      onChange={(e) =>
-                        setEditForm((p) => ({
-                          ...p,
-                          termStartsAt: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Term End <RequiredStar /></Label>
-                    <Input
-                      type="date"
-                      required
-                      value={editForm.termEndsAt}
-                      onChange={(e) =>
-                        setEditForm((p) => ({ ...p, termEndsAt: e.target.value }))
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Notes</Label>
-                  <Input
-                    value={editForm.notes}
-                    onChange={(e) =>
-                      setEditForm((p) => ({ ...p, notes: e.target.value }))
-                    }
-                  />
-                </div>
-
-                <details className="rounded-xl border border-border/70 bg-muted/20 p-3.5">
-                  <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted-foreground select-none">
-                    Optional: Legal Billing, PO, GST & TDS
-                  </summary>
-                  <div className="mt-3 space-y-3">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label>Legal Billing Name (Trust)</Label>
-                        <Input
-                          value={editForm.legalBillingName}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, legalBillingName: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Buyer GSTIN</Label>
-                        <Input
-                          value={editForm.buyerGstin}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, buyerGstin: e.target.value.toUpperCase() }))
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="space-y-1">
-                        <Label>PO Number</Label>
-                        <Input
-                          value={editForm.poNumber}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, poNumber: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label>PO Date</Label>
-                        <Input
-                          type="date"
-                          value={editForm.poDate}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, poDate: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label>Quotation No.</Label>
-                        <Input
-                          value={editForm.quotationNumber}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, quotationNumber: e.target.value }))
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="space-y-1">
-                        <Label>TDS Deducted (₹)</Label>
-                        <Input
-                          type="number"
-                          min={0}
-                          value={editForm.tdsAmountInr}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, tdsAmountInr: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label>TDS Cert. Ref.</Label>
-                        <Input
-                          value={editForm.tdsCertificateRef}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, tdsCertificateRef: e.target.value }))
-                          }
-                        />
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2 text-xs font-medium mt-5">
-                        <input
-                          type="checkbox"
-                          checked={editForm.gstEnabled}
-                          onChange={(e) =>
-                            setEditForm((p) => ({ ...p, gstEnabled: e.target.checked }))
-                          }
-                          className="size-4 accent-primary"
-                        />
-                        <span>GST (18%)</span>
-                      </label>
-                    </div>
-                  </div>
-                </details>
+              </div>
+            </details>
           </div>
         ) : null}
       </SuperAdminModal>

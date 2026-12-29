@@ -1,9 +1,12 @@
 import React, { Suspense } from "react";
+import { getCollegeLookupOptions } from "@/app/lib/collegeLookups";
 import { ActivateClient } from "./ActivateClient";
 
 export const dynamic = "force-dynamic";
 
-export default function ActivatePage() {
+export default async function ActivatePage() {
+  const { universityTypes, states } = await getCollegeLookupOptions();
+
   return (
     <Suspense
       fallback={
@@ -12,7 +15,7 @@ export default function ActivatePage() {
         </div>
       }
     >
-      <ActivateClient />
+      <ActivateClient universityTypes={universityTypes} states={states} />
     </Suspense>
   );
 }

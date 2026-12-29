@@ -83,7 +83,9 @@ export async function getCollegeEntitlements(
     hasActivePlan: true,
     planName: snap.planName || "Active Plan",
     billingCycle:
-      snap.billingCycle === "Monthly" || snap.billingCycle === "Yearly"
+      snap.billingCycle === "Weekly" ||
+      snap.billingCycle === "Monthly" ||
+      snap.billingCycle === "Yearly"
         ? snap.billingCycle
         : null,
     endsAt: activeTerm.EndsAt ? activeTerm.EndsAt.toISOString() : null,
