@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import React, { useState, useActionState, useEffect } from 'react';
 import { updateAdminProfile, State } from '@/app/actions/update-admin-profile';
-import { UserCircle, Lock, Key } from 'lucide-react';
+import { UserCircle, Lock, Key, Palette } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { toast } from 'sonner';
 import { ProfilePhotoUploader } from '@/app/components/ProfilePhotoUploader';
+import { CollegeLogoUploader } from '@/app/components/CollegeLogoUploader';
 
 type Props = {
   initialData: {
@@ -17,6 +18,9 @@ type Props = {
     name: string;
     email: string;
     profileImageUrl?: string | null;
+    canUseCustomBranding?: boolean;
+    planName?: string | null;
+    collegeLogoUrl?: string | null;
   };
 };
 
@@ -117,7 +121,53 @@ const AdminProfileSetting = ({ initialData }: Props) => {
           </section>
         </form>
 
-        {/* Section 2: Security */}
+        {/* Section 2: Personal / Custom College Branding */}
+        <section className="mb-16">
+          <div className="flex items-center gap-2 mb-6 text-primary">
+            <Palette className="size-5" />
+            <h3 className="text-sm font-black uppercase tracking-widest">
+              Personal Branding
+            </h3>
+          </div>
+
+          <Card>
+            <CardContent className="p-6 space-y-3">
+              {initialData.canUseCustomBranding ? (
+                <>
+                  <div>
+                    <h4 className="font-bold text-foreground">Institution Logo</h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Replaces the Mentora logo at the top of your Admin, Mentor, and Student sidebars. A subtle &quot;Powered by Mentora&quot; mark appears below Sign Out.
+                    </p>
+                  </div>
+                  <CollegeLogoUploader
+                    immediate
+                    initialLogoUrl={initialData.collegeLogoUrl ?? null}
+                  />
+                </>
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h4 className="font-bold text-foreground flex items-center gap-2">
+                      <Lock className="size-4 text-muted-foreground" />
+                      Custom College Logo Branding
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Not included in your {initialData.planName || "current"} plan. Upgrade to display your own institution logo across Admin, Mentor, and Student portals.
+                    </p>
+                  </div>
+                  <Link href="/admin/subscription">
+                    <Button variant="outline" size="sm">
+                      View Plan &amp; Upgrade
+                    </Button>
+                  </Link>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Section 3: Security */}
         <section>
           <div className="flex items-center gap-2 mb-6 text-primary">
             <Lock className="size-5" />

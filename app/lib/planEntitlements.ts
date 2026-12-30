@@ -37,6 +37,7 @@ function emptyEntitlements(usage: CollegeEntitlements["usage"]): CollegeEntitlem
       featEmailReminders: false,
       featPrintRecords: false,
       featReportsAnalytics: false,
+      featCustomBranding: false,
     },
   };
 }
@@ -108,6 +109,7 @@ export async function getCollegeEntitlements(
       featEmailReminders: Boolean(snap.mentoraFeatures?.featEmailReminders),
       featPrintRecords: Boolean(snap.mentoraFeatures?.featPrintRecords),
       featReportsAnalytics: Boolean(snap.mentoraFeatures?.featReportsAnalytics),
+      featCustomBranding: Boolean(snap.mentoraFeatures?.featCustomBranding),
     },
   };
 }

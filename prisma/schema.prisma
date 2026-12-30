@@ -77,6 +77,7 @@ model Colleges {
   CollegeName             String
   ShortName               String?
   CollegeCode             String                  @unique
+  LogoPath                String?
   InstitutionType         String?
   UniversityTypeID        Int?
   Website                 String?
@@ -116,12 +117,39 @@ model Colleges {
   SubscriptionAuditLogs   SubscriptionAuditLogs[]
   SubscriptionTerms       SubscriptionTerms[]
   Users                   Users[]
+  Settings                CollegeSettings?
 
   @@index([CleanupEligibleAt])
   @@index([LifecycleStatus])
   @@index([OfficialEmailNormalized])
   @@index([UniversityTypeID])
   @@index([StateID])
+}
+
+model CollegeSettings {
+  SettingID               Int      @id @default(autoincrement())
+  CollegeID               Int      @unique
+  AcademicYear            String   @default("2026-27")
+  SemesterCycle           String   @default("Odd")
+  MaxSemester             Int      @default(8)
+  MentoringFrequencyDays  Int      @default(30)
+  AttendanceThresholdPct  Int      @default(75)
+  HighStressAlertEnabled  Int      @default(1)
+  DefaultWhatsappLanguage String   @default("English")
+  EmailRemindersEnabled   Int      @default(1)
+  ReminderLeadDays        Int      @default(2)
+  SendWelcomeEmailOnAdd   Int      @default(0)
+  ReplyToEmail            String?
+  EmailSignature          String?
+  LegalBillingName        String?
+  BillingEmail            String?
+  Gstin                   String?
+  BillingAddress          String?
+  BillingState            String?
+  BillingPinCode          String?
+  CreatedAt               DateTime @default(now())
+  UpdatedAt               DateTime @updatedAt
+  College                 Colleges @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
 }
 
 model Institutes {
@@ -635,6 +663,7 @@ model SubscriptionPlans {
   FeatEmailReminders   Int      @default(0)
   FeatPrintRecords     Int      @default(0)
   FeatReportsAnalytics Int      @default(0)
+  FeatCustomBranding   Int      @default(0)
   TrialFeatures        String?
   CreatedAt            DateTime @default(now())
   UpdatedAt            DateTime @updatedAt

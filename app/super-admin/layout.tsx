@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/lib/auth";
+import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { SuperAdminLayoutClient } from "./SuperAdminLayoutClient";
 
@@ -22,9 +23,25 @@ export default async function SuperAdminLayout({
     redirect("/login");
   }
 
-  const profileImageUrl = await createSignedProfileImageUrl(
-    sessionUser.ProfileImagePath
-  );
+  const [profileImageUrl, closureLogs] = await Promise.all([
+    createSignedProfileImageUrl(sessionUser.ProfileImagePath),
+    prisma.subscriptionAuditLogs
+      .findMany({
+        where: { Action: "CLOSURE_REQUESTED" },
+        select: { Metadata: true },
+      })
+      .catch(() => []),
+  ]);
+
+  const pendingCancellations = closureLogs.filter((row) => {
+    const meta =
+      row.Metadata &&
+      typeof row.Metadata === "object" &&
+      !Array.isArray(row.Metadata)
+        ? (row.Metadata as Record<string, unknown>)
+        : {};
+    return meta.status !== "RESOLVED" && meta.status !== "DISMISSED";
+  }).length;
 
   return (
     <SuperAdminLayoutClient
@@ -33,6 +50,7 @@ export default async function SuperAdminLayout({
         email: sessionUser.Email,
         profileImageUrl,
       }}
+      pendingCancellations={pendingCancellations}
     >
       {children}
     </SuperAdminLayoutClient>

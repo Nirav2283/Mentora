@@ -71,6 +71,10 @@ export function buildProfileImagePath(collegeSid: string, userSid: string): stri
   return `${collegeSid}/${userSid}/${crypto.randomUUID()}.webp`;
 }
 
+export function buildCollegeLogoPath(collegeSid: string): string {
+  return `colleges/${collegeSid}/logo-${crypto.randomUUID()}.webp`;
+}
+
 export async function createSignedProfileImageUrl(
   path: string | null | undefined
 ): Promise<string | null> {

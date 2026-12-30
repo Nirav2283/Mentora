@@ -8,6 +8,7 @@ import {
   Building2,
   CreditCard,
   MessageSquareText,
+  MessageSquareWarning,
   ShoppingBag,
   IndianRupee,
   FileText,
@@ -32,11 +33,13 @@ const NavItem = ({
   icon: Icon,
   label,
   href,
+  badgeCount,
   onClick,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   href: string;
+  badgeCount?: number;
   onClick?: () => void;
 }) => {
   const pathname = usePathname();
@@ -50,8 +53,19 @@ const NavItem = ({
           isActive ? "" : "text-muted-foreground hover:text-foreground"
         }`}
       >
-        <Icon className="size-[18px]" />
-        <span>{label}</span>
+        <Icon className="size-[18px] shrink-0" />
+        <span className="truncate">{label}</span>
+        {badgeCount && badgeCount > 0 ? (
+          <span
+            className={`ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+              isActive
+                ? "bg-primary-foreground/20 text-primary-foreground"
+                : "bg-amber-500/15 text-amber-700"
+            }`}
+          >
+            {badgeCount}
+          </span>
+        ) : null}
       </Button>
     </Link>
   );
@@ -60,9 +74,11 @@ const NavItem = ({
 export function SuperAdminLayoutClient({
   children,
   user,
+  pendingCancellations = 0,
 }: {
   children: React.ReactNode;
   user: SuperAdminUser;
+  pendingCancellations?: number;
 }) {
   const { startNavigation } = useNavProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -100,6 +116,13 @@ export function SuperAdminLayoutClient({
             icon={MessageSquareText}
             label="Demo Inquiries"
             href="/super-admin/demo-inquiries"
+            onClick={closeMobileMenu}
+          />
+          <NavItem
+            icon={MessageSquareWarning}
+            label="Cancellation Requests"
+            href="/super-admin/cancellation-requests"
+            badgeCount={pendingCancellations}
             onClick={closeMobileMenu}
           />
 

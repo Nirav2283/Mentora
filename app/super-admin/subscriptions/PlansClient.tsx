@@ -81,6 +81,7 @@ function planToInput(plan: SubscriptionPlanDTO): PlanInput {
     featEmailReminders: plan.FeatEmailReminders,
     featPrintRecords: plan.FeatPrintRecords,
     featReportsAnalytics: plan.FeatReportsAnalytics,
+    featCustomBranding: plan.FeatCustomBranding,
     trialFeatures: plan.TrialFeatures ?? "",
   };
 }

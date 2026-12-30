@@ -25,6 +25,7 @@ import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { Badge } from "@/app/components/ui/badge";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
+import { CollegeLogoUploader } from "@/app/components/CollegeLogoUploader";
 import {
   getIncludedFeatureLabels,
   type PlanSnapshotData,
@@ -125,6 +126,8 @@ export function ActivateClient({
 
   const [step, setStep] = useState<WizardStep>(1);
   const [codeManuallyEdited, setCodeManuallyEdited] = useState(false);
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingLogoPreview, setPendingLogoPreview] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [formError, setFormError] = useState("");
@@ -373,6 +376,14 @@ export function ActivateClient({
         setFormError(data.error || "Could not complete activation");
         toast.error(data.error || "Could not complete activation");
         return;
+      }
+      if (pendingLogoFile && payload?.order.planSnapshot?.mentoraFeatures?.featCustomBranding) {
+        const logoData = new FormData();
+        logoData.append("file", pendingLogoFile);
+        await fetch("/api/college/logo", {
+          method: "POST",
+          body: logoData,
+        }).catch(() => null);
       }
       toast.success("Welcome to Mentora! Your college account is now active.");
       router.push(data.redirectTo || "/admin/dashboard");
@@ -889,6 +900,19 @@ export function ActivateClient({
                           </p>
                         )}
                       </div>
+
+                      {Boolean(snap.mentoraFeatures?.featCustomBranding) && (
+                        <div className="space-y-1.5 pt-1">
+                          <Label>Institution Logo (Optional — Custom Branding)</Label>
+                          <CollegeLogoUploader
+                            initialLogoUrl={pendingLogoPreview}
+                            onPendingFileChange={(file, preview) => {
+                              setPendingLogoFile(file);
+                              setPendingLogoPreview(preview);
+                            }}
+                          />
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
 
@@ -1308,6 +1332,18 @@ export function ActivateClient({
                           <div className="sm:col-span-2">
                             <dt className="text-xs text-muted-foreground">Website</dt>
                             <dd className="font-semibold text-foreground">{college.website}</dd>
+                          </div>
+                        )}
+                        {pendingLogoPreview && (
+                          <div className="sm:col-span-2">
+                            <dt className="text-xs text-muted-foreground mb-1">Institution Logo</dt>
+                            <dd>
+                              <img
+                                src={pendingLogoPreview}
+                                alt="Selected Logo"
+                                className="max-h-10 w-auto object-contain rounded border border-border bg-background p-1"
+                              />
+                            </dd>
                           </div>
                         )}
                       </dl>

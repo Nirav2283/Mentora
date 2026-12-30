@@ -61,6 +61,7 @@ export const planInputSchema = z.object({
   featEmailReminders: z.boolean().default(false),
   featPrintRecords: z.boolean().default(false),
   featReportsAnalytics: z.boolean().default(false),
+  featCustomBranding: z.boolean().default(false),
   trialFeatures: z.string().trim().max(240).optional().nullable(),
 });
 
@@ -93,6 +94,7 @@ export interface SubscriptionPlanDTO {
   FeatEmailReminders: boolean;
   FeatPrintRecords: boolean;
   FeatReportsAnalytics: boolean;
+  FeatCustomBranding: boolean;
   TrialFeatures: string | null;
   CreatedAt: string;
   UpdatedAt: string;
@@ -167,6 +169,12 @@ export const MENTORA_FEATURE_OPTIONS = [
     dbKey: "FeatReportsAnalytics",
     label: "Reports & Yearly Analytics",
     description: "Department-wise mentoring coverage, risk flags & exports",
+  },
+  {
+    key: "featCustomBranding",
+    dbKey: "FeatCustomBranding",
+    label: "Personal / Custom College Branding",
+    description: "Display your college logo across portals with Powered by Mentora",
   },
 ] as const;
 
@@ -262,6 +270,7 @@ export interface SubscriptionPlanDbRow {
   FeatEmailReminders: number;
   FeatPrintRecords: number;
   FeatReportsAnalytics: number;
+  FeatCustomBranding: number;
   TrialFeatures: string | null;
   CreatedAt: Date;
   UpdatedAt: Date;
@@ -295,6 +304,7 @@ export function mapPlanRowToDTO(row: SubscriptionPlanDbRow): SubscriptionPlanDTO
     FeatEmailReminders: row.FeatEmailReminders === 1,
     FeatPrintRecords: row.FeatPrintRecords === 1,
     FeatReportsAnalytics: row.FeatReportsAnalytics === 1,
+    FeatCustomBranding: row.FeatCustomBranding === 1,
     TrialFeatures: row.TrialFeatures,
     CreatedAt: row.CreatedAt.toISOString(),
     UpdatedAt: row.UpdatedAt.toISOString(),
@@ -316,5 +326,6 @@ export function planInputToDbFlags(data: PlanInput) {
     FeatEmailReminders: data.featEmailReminders ? 1 : 0,
     FeatPrintRecords: data.featPrintRecords ? 1 : 0,
     FeatReportsAnalytics: data.featReportsAnalytics ? 1 : 0,
+    FeatCustomBranding: data.featCustomBranding ? 1 : 0,
   };
 }

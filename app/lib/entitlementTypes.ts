@@ -11,7 +11,8 @@ export type FeatureKey =
   | "featAttendance"
   | "featEmailReminders"
   | "featPrintRecords"
-  | "featReportsAnalytics";
+  | "featReportsAnalytics"
+  | "featCustomBranding";
 
 export interface CollegeEntitlements {
   hasActivePlan: boolean;
@@ -42,6 +43,7 @@ export interface CollegeEntitlements {
     featEmailReminders: boolean;
     featPrintRecords: boolean;
     featReportsAnalytics: boolean;
+    featCustomBranding: boolean;
   };
 }
 

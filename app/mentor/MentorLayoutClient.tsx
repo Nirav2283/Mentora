@@ -9,6 +9,7 @@ import { PlanEntitlementsProvider } from "@/app/components/PlanEntitlementsProvi
 import type { CollegeEntitlements } from "@/app/lib/entitlementTypes";
 import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
+import { SidebarBrandLogo } from "@/app/components/SidebarBrandLogo";
 import {
   LayoutDashboard, Users, CalendarDays, User, LogOut, Menu, X,
 } from "lucide-react";
@@ -30,18 +31,31 @@ const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: strin
   );
 };
 
-function MentorLayoutContent({ children, user }: { children: React.ReactNode; user: any }) {
+function MentorLayoutContent({
+  children,
+  user,
+  entitlements,
+}: {
+  children: React.ReactNode;
+  user: any;
+  entitlements: CollegeEntitlements;
+}) {
   const { startNavigation } = useNavProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const useCustomBranding = Boolean(
+    entitlements.features.featCustomBranding && user?.collegeLogoUrl
+  );
 
   const sidebarContent = (
     <>
       <div className="flex flex-col gap-8 flex-1 overflow-y-auto no-scrollbar">
         {/* Logo Section */}
-        <div className="flex items-center px-2">
-          <img src="/Mentora.png" alt="Mentora" className="h-10 w-auto object-contain object-left" />
-        </div>
+        <SidebarBrandLogo
+          useCustomBranding={useCustomBranding}
+          collegeLogoUrl={user?.collegeLogoUrl}
+          collegeName={user?.collegeName}
+        />
 
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1">
@@ -53,12 +67,24 @@ function MentorLayoutContent({ children, user }: { children: React.ReactNode; us
       </div>
 
       {/* Footer Actions */}
-      <form action={Logout} onSubmit={startNavigation}>
-        <Button variant="outline" className="w-full gap-2 text-muted-foreground hover:text-destructive hover:border-destructive/50 hover:bg-destructive/5">
-          <LogOut className="size-4" />
-          Sign Out
-        </Button>
-      </form>
+      <div className="pt-2">
+        <form action={Logout} onSubmit={startNavigation}>
+          <Button variant="outline" className="w-full gap-2 text-muted-foreground hover:text-destructive hover:border-destructive/50 hover:bg-destructive/5">
+            <LogOut className="size-4" />
+            Sign Out
+          </Button>
+        </form>
+        {useCustomBranding && (
+          <div className="mt-3 flex items-center justify-center gap-1.5 border-t border-border pt-3 text-[14px] font-medium text-muted-foreground">
+            <span>Powered by</span>
+            <img
+              src="/Mentora.png"
+              alt="Mentora"
+              className="h-6 w-auto object-contain opacity-85"
+            />
+          </div>
+        )}
+      </div>
     </>
   );
 
@@ -140,7 +166,9 @@ export default function MentorLayoutClient({
 }) {
   return (
     <PlanEntitlementsProvider entitlements={entitlements}>
-      <MentorLayoutContent user={user}>{children}</MentorLayoutContent>
+      <MentorLayoutContent user={user} entitlements={entitlements}>
+        {children}
+      </MentorLayoutContent>
     </PlanEntitlementsProvider>
   );
 }

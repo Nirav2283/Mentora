@@ -214,16 +214,16 @@ export default async function StudentProfile({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 py-6 border-y border-border">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 py-6 border-y border-border">
+                <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                     Enrollment No
                   </p>
-                  <p className="font-medium text-foreground">
+                  <p className="font-medium text-foreground break-words [overflow-wrap:anywhere]">
                     {student.EnrollmentNo}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                     Mobile Number
                   </p>
@@ -231,7 +231,7 @@ export default async function StudentProfile({
                     {student.User.MobileNo}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                     Parent Mobile
                   </p>
@@ -239,15 +239,7 @@ export default async function StudentProfile({
                     {student.ParentMobileNo || "—"}
                   </p>
                 </div>
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
-                    Email Address
-                  </p>
-                  <p className="font-medium text-foreground">
-                    {student.User.Email}
-                  </p>
-                </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                     Current Sem
                   </p>
@@ -255,12 +247,20 @@ export default async function StudentProfile({
                     {student.CurrentSem}
                   </p>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                     Department
                   </p>
-                  <p className="font-medium text-foreground">
+                  <p className="font-medium text-foreground break-words">
                     {student.Department?.DepartmentName || "Unassigned"}
+                  </p>
+                </div>
+                <div className="min-w-0 sm:col-span-2">
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                    Email Address
+                  </p>
+                  <p className="font-medium text-foreground break-words [overflow-wrap:anywhere]">
+                    {student.User.Email}
                   </p>
                 </div>
                 <div>

@@ -42,6 +42,7 @@ const INITIAL_PLAN: PlanInput = {
   featEmailReminders: false,
   featPrintRecords: false,
   featReportsAnalytics: false,
+  featCustomBranding: false,
   trialFeatures: "",
 };
 

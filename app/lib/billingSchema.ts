@@ -163,6 +163,7 @@ export interface PlanSnapshotData extends InvoiceLegalMeta {
     featEmailReminders: boolean;
     featPrintRecords: boolean;
     featReportsAnalytics: boolean;
+    featCustomBranding?: boolean;
   };
 }
 
@@ -377,6 +378,7 @@ export function buildPlanSnapshot(
       featEmailReminders: plan.FeatEmailReminders,
       featPrintRecords: plan.FeatPrintRecords,
       featReportsAnalytics: plan.FeatReportsAnalytics,
+      featCustomBranding: plan.FeatCustomBranding,
     },
   };
 }

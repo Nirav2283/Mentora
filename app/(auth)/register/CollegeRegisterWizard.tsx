@@ -22,6 +22,7 @@ import { Label } from "@/app/components/ui/label";
 import { Badge } from "@/app/components/ui/badge";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
+import { CollegeLogoUploader } from "@/app/components/CollegeLogoUploader";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
@@ -90,6 +91,8 @@ export function CollegeRegisterWizard({
   const [agreedTerms, setAgreedTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [createdCollegeSid, setCreatedCollegeSid] = useState<string | null>(null);
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingLogoPreview, setPendingLogoPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -290,6 +293,17 @@ export function CollegeRegisterWizard({
         }
         collegeSid = regData.college.CollegeSID;
         setCreatedCollegeSid(collegeSid);
+      }
+
+      // Upload optional college logo if plan includes custom branding
+      if (selectedPlan?.FeatCustomBranding && pendingLogoFile && collegeSid) {
+        const logoData = new FormData();
+        logoData.append("collegeSid", collegeSid);
+        logoData.append("file", pendingLogoFile);
+        await fetch("/api/college/logo/onboarding", {
+          method: "POST",
+          body: logoData,
+        }).catch(() => null);
       }
 
       // Step B: Create Primary Administrator account
@@ -744,6 +758,19 @@ export function CollegeRegisterWizard({
                           </p>
                         )}
                       </div>
+
+                      {selectedPlan?.FeatCustomBranding && (
+                        <div className="space-y-1.5 pt-1">
+                          <Label>Institution Logo (Optional — Custom Branding)</Label>
+                          <CollegeLogoUploader
+                            initialLogoUrl={pendingLogoPreview}
+                            onPendingFileChange={(file, preview) => {
+                              setPendingLogoFile(file);
+                              setPendingLogoPreview(preview);
+                            }}
+                          />
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
 
@@ -1206,6 +1233,18 @@ export function CollegeRegisterWizard({
                             <dt className="text-xs text-muted-foreground">Website</dt>
                             <dd className="font-semibold text-foreground">
                               {college.Website}
+                            </dd>
+                          </div>
+                        )}
+                        {pendingLogoPreview && (
+                          <div className="sm:col-span-2">
+                            <dt className="text-xs text-muted-foreground mb-1">Institution Logo</dt>
+                            <dd>
+                              <img
+                                src={pendingLogoPreview}
+                                alt="Selected Logo"
+                                className="max-h-10 w-auto object-contain rounded border border-border bg-background p-1"
+                              />
                             </dd>
                           </div>
                         )}

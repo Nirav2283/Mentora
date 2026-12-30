@@ -177,18 +177,21 @@ export default async function StudentProfile({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 py-6 border-y border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 py-6 border-y border-border">
               {[
                 { label: "Enrollment No", value: student.EnrollmentNo },
                 { label: "Mobile Number", value: student.User.MobileNo },
                 { label: "Parent Mobile", value: student.ParentMobileNo || "—" },
-                { label: "Email Address", value: student.User.Email },
                 { label: "Current Sem", value: student.CurrentSem },
                 { label: "Department", value: student.Department?.DepartmentName || "Unassigned" },
+                { label: "Email Address", value: student.User.Email, wide: true },
               ].map((item) => (
-                <div key={item.label}>
+                <div
+                  key={item.label}
+                  className={`min-w-0 ${item.wide ? "sm:col-span-2" : ""}`}
+                >
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{item.label}</p>
-                  <p className="font-medium text-foreground">{item.value}</p>
+                  <p className="font-medium text-foreground break-words [overflow-wrap:anywhere]">{item.value}</p>
                 </div>
               ))}
               <div>

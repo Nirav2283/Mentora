@@ -45,6 +45,7 @@ export default async function DashboardLayout({
       select: {
         CollegeName: true,
         CollegeCode: true,
+        LogoPath: true,
         ActivityStatusID: true,
         SubscriptionStatus: true,
         SubscriptionEndsAt: true,
@@ -150,10 +151,15 @@ export default async function DashboardLayout({
     },
   };
 
+  const collegeLogoUrl = entitlements.features.featCustomBranding
+    ? await createSignedProfileImageUrl(freshCollege?.LogoPath)
+    : null;
+
   const user = {
     name: sessionUser.Name,
     email: sessionUser.Email,
     collegeName,
+    collegeLogoUrl,
     subscriptionStatus,
     isSuspended: isBlocked,
     profileImageUrl,

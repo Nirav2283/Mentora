@@ -121,6 +121,7 @@ export async function PATCH(
               featEmailReminders: row.FeatEmailReminders === 1,
               featPrintRecords: row.FeatPrintRecords === 1,
               featReportsAnalytics: row.FeatReportsAnalytics === 1,
+              featCustomBranding: row.FeatCustomBranding === 1,
             },
           };
 
