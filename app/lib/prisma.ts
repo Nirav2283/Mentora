@@ -5,8 +5,9 @@ const connectionString = process.env.DATABASE_URL!;
 
 const adapter = new PrismaPg({
   connectionString,
-  max: 10,
-  idleTimeoutMillis: 20000,
+  // Keep pool compact on serverless (Vercel) to avoid exhausting Supabase connections
+  max: process.env.VERCEL ? 5 : 10,
+  idleTimeoutMillis: 15000,
   connectionTimeoutMillis: 10000,
 });
 

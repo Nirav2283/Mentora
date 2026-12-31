@@ -1,6 +1,5 @@
 import { getSessionUser, isCollegeAccessBlocked } from "@/app/lib/auth";
 import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
-import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect } from "next/navigation";
 import MentorLayoutClient from "./MentorLayoutClient";
@@ -30,27 +29,21 @@ export default async function DashboardLayout({
     redirect("/workspace-suspended");
   }
 
-  const [entitlements, profileImageUrl, collegeBranding] = await Promise.all([
+  const [entitlements, profileImageUrl, rawCollegeLogoUrl] = await Promise.all([
     getCollegeEntitlements(sessionUser.CollegeID),
     createSignedProfileImageUrl(sessionUser.ProfileImagePath),
-    prisma.colleges.findUnique({
-      where: { CollegeID: sessionUser.CollegeID },
-      select: { CollegeName: true, LogoPath: true },
-    }),
+    createSignedProfileImageUrl(sessionUser.college.LogoPath),
   ]);
 
   const collegeLogoUrl = entitlements.features.featCustomBranding
-    ? await createSignedProfileImageUrl(collegeBranding?.LogoPath)
+    ? rawCollegeLogoUrl
     : null;
 
   const user = {
     name: sessionUser.Name,
     email: sessionUser.Email,
     role: sessionUser.Role,
-    collegeName:
-      collegeBranding?.CollegeName ||
-      sessionUser.college?.CollegeName ||
-      "Unknown College",
+    collegeName: sessionUser.college.CollegeName || "Unknown College",
     collegeLogoUrl,
     profileImageUrl,
   };
