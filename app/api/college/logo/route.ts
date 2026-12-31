@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
+import { checkContentLength, validateImageMagicBytes } from "@/app/lib/security";
 import {
   PROFILE_IMAGES_BUCKET,
   buildCollegeLogoPath,
@@ -30,6 +32,21 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { success: false, message: "Forbidden: Admin access required" },
         { status: sessionUser ? 403 : 401 }
+      );
+    }
+
+    const sizeCheck = checkContentLength(req, MAX_BYTES + 256 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
+    const rl = await checkDistributedRateLimit(
+      `upload-logo:${sessionUser.UserID}`,
+      20,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many logo uploads. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
       );
     }
 
@@ -91,6 +108,13 @@ export async function POST(req: Request) {
     }
 
     const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const magicCheck = validateImageMagicBytes(rawBuffer, file.type);
+    if (!magicCheck.valid) {
+      return NextResponse.json(
+        { success: false, message: magicCheck.reason },
+        { status: 400 }
+      );
+    }
     const processed = await processCollegeLogoBuffer(rawBuffer);
     const nextPath = buildCollegeLogoPath(college.CollegeSID);
 

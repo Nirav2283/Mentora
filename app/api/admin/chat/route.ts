@@ -3,7 +3,7 @@ import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from 
 import { getSessionUser } from "@/app/lib/auth";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { createAdminAiTools } from "@/app/lib/adminAiTools";
-import { checkRateLimit } from "@/app/lib/rateLimit";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
 
 export const maxDuration = 30;
 
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       return Response.json({ error: aiCheck.message }, { status: 403 });
     }
 
-    const rl = checkRateLimit(`admin-chat:${user.UserID}`, 60, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(`admin-chat:${user.UserID}`, 60, 15 * 60 * 1000);
     if (!rl.allowed) {
       return Response.json(
         { error: "Too many AI requests. Please wait a few minutes." },

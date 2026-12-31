@@ -467,6 +467,7 @@ export const recordManualPaymentSchema = z.object({
   proofNote: z.string().trim().max(500).optional().nullable(),
   remarks: z.string().trim().max(500).optional().nullable(),
   verifyImmediately: z.boolean().default(false),
+  idempotencyKey: z.string().trim().min(8).max(120).optional().nullable(),
 });
 
 export const sendActivationEmailSchema = z.object({

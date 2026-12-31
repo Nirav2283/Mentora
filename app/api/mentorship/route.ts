@@ -3,6 +3,7 @@ import { getSessionUser } from "@/app/lib/auth";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
+import { logAuditEvent } from "@/app/lib/audit";
 import {
   BulkMentorshipAssignmentSchema,
   MentorshipAssignmentSchema,
@@ -329,6 +330,19 @@ export async function POST(req: Request) {
       );
     }
 
+    await logAuditEvent({
+      actorUserId: user.UserID,
+      actorRole: "ADMIN",
+      collegeId: user.CollegeID,
+      action: "MENTOR_ASSIGNED",
+      reason: "Assigned mentor to student",
+      metadata: {
+        studentMentorSid: txResult.newAssignment.StudentMentorSID,
+        mentorSid,
+        studentSid,
+      },
+    });
+
     return NextResponse.json({ success: true, newAssignment: txResult.newAssignment });
   } catch (err) {
     console.error("Assignment error:", err);
@@ -458,6 +472,15 @@ export async function DELETE(req: Request) {
         data: { ToDate: new Date() },
       });
 
+      await logAuditEvent({
+        actorUserId: user.UserID,
+        actorRole: "ADMIN",
+        collegeId: user.CollegeID,
+        action: "MENTOR_ENDED_BULK",
+        reason: `Ended ${result.count} mentorship assignments`,
+        metadata: { endedCount: result.count },
+      });
+
       return NextResponse.json({
         success: true,
         endedCount: result.count,
@@ -493,6 +516,15 @@ export async function DELETE(req: Request) {
     await prisma.studentMentors.update({
       where: { StudentMentorID: existing.StudentMentorID },
       data: { ToDate: new Date() },
+    });
+
+    await logAuditEvent({
+      actorUserId: user.UserID,
+      actorRole: "ADMIN",
+      collegeId: user.CollegeID,
+      action: "MENTOR_ENDED",
+      reason: "Ended mentorship assignment",
+      metadata: { studentMentorSid },
     });
 
     return NextResponse.json({ message: "Mentorship ended successfully" });

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/app/lib/prisma";
 import { CollegeRegisterSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { checkDistributedRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
 import { buildPlanSnapshot } from "@/app/lib/billingSchema";
 import {
   getBillingDurationDays,
@@ -17,6 +19,21 @@ import {
 
 export async function POST(req: Request) {
   try {
+    const sizeCheck = checkContentLength(req, 32 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
+    const ip = getClientIp(req);
+    const rl = await checkDistributedRateLimit(`register:${ip}`, 10, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many registration attempts. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await req.json();
     const validated = CollegeRegisterSchema.safeParse(body);
     if (!validated.success) {

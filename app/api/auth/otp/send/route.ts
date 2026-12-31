@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { emailSchema, formatZodErrorMessage } from "@/app/lib/validation";
-import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkAccountAndIpRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
 import {
   OTP_EXPIRY_MS,
   OTP_RESEND_COOLDOWN_MS,
@@ -19,15 +20,10 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const ipLimit = checkRateLimit(`otp-send-ip:${ip}`, 20, 15 * 60 * 1000);
-    if (!ipLimit.allowed) {
-      return NextResponse.json(
-        { success: false, message: "Too many OTP requests. Please wait a few minutes." },
-        { status: 429 }
-      );
-    }
+    const sizeCheck = checkContentLength(req, 8 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
 
+    const ip = getClientIp(req);
     const body = await req.json().catch(() => null);
     const parsed = emailSchema.safeParse(body?.email);
     if (!parsed.success) {
@@ -38,6 +34,24 @@ export async function POST(req: Request) {
     }
 
     const email = parsed.data.trim().toLowerCase();
+
+    const rl = await checkAccountAndIpRateLimit({
+      scope: "otp-send",
+      accountKey: email,
+      ip,
+      accountLimit: 6,
+      ipLimit: 80, // shared campus NAT friendly
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many OTP requests. Please wait a few minutes." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
 
     const user = await prisma.users.findFirst({
       where: { Email: { equals: email, mode: "insensitive" } },

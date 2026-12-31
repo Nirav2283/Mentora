@@ -97,10 +97,13 @@ export async function PATCH(
         return sum + (p.Status === "VERIFIED" ? p.AmountMinor : 0);
       }, 0);
 
+      const snap = (order.PlanSnapshot ?? {}) as unknown as Partial<PlanSnapshotData>;
+      const totals = computeInvoiceTotals(snap, order.AmountDueMinor, verifiedMinor);
+
       const nextOrderStatus =
-        verifiedMinor >= order.AmountDueMinor
+        totals.balanceDueInr <= 0 || verifiedMinor >= order.AmountDueMinor
           ? "PAID"
-          : verifiedMinor > 0
+          : verifiedMinor > 0 || totals.tdsInr > 0
             ? "PARTIAL"
             : "INVOICED";
 

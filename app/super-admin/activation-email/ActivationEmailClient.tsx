@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 import {
   Bold,
   CheckCircle2,
@@ -353,7 +354,7 @@ export function ActivationEmailClient() {
                 {previewMode ? (
                   <div
                     className="min-h-[220px] p-4 text-sm leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(previewHtml) }}
                   />
                 ) : (
                   <div

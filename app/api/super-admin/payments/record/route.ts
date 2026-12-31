@@ -45,6 +45,26 @@ export async function POST(request: NextRequest) {
     const amountMinor = data.amountInr * 100;
     const now = new Date();
     const isVerified = Boolean(data.verifyImmediately);
+    const idempotencyKey =
+      request.headers.get("x-idempotency-key")?.trim() ||
+      data.idempotencyKey?.trim() ||
+      generateUniqueSID("IDP");
+
+    // Idempotency guard: return existing payment if same key already recorded
+    const existingByKey = await prisma.manualPayments.findUnique({
+      where: { IdempotencyKey: idempotencyKey },
+    });
+    if (existingByKey) {
+      return NextResponse.json(
+        {
+          payment: existingByKey,
+          nextOrderStatus: order.Status,
+          planApplied: false,
+          duplicate: true,
+        },
+        { status: 200 }
+      );
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const payment = await tx.manualPayments.create({
@@ -56,7 +76,7 @@ export async function POST(request: NextRequest) {
           Currency: "INR",
           Reference: data.reference?.trim() || null,
           BankName: data.bankName?.trim() || null,
-          IdempotencyKey: generateUniqueSID("IDP"),
+          IdempotencyKey: idempotencyKey,
           ReceivedAt: receivedAt,
           ProofNote: data.proofNote?.trim() || null,
           Remarks: data.remarks?.trim() || null,

@@ -4,6 +4,9 @@ import { cookies } from "next/headers";
 import bcrypt from "bcrypt";
 import { getSessionUser } from "@/app/lib/auth";
 import { ChangePasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
+import { logAuditEvent } from "@/app/lib/audit";
 import { SchemaCodes, generateUniqueSID, hashToken } from "@/app/lib/schemaCodes";
 
 export async function PUT(req: Request) {
@@ -13,6 +16,25 @@ export async function PUT(req: Request) {
     if (!sessionUser) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const sizeCheck = checkContentLength(req, 8 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
+    const rl = await checkDistributedRateLimit(
+      `change-pw:${sessionUser.UserID}`,
+      10,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many password change attempts. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await req.json();
     const parsed = ChangePasswordSchema.safeParse(body);
 
@@ -72,6 +94,14 @@ export async function PUT(req: Request) {
         },
         data: { RevokedAt: new Date() },
       });
+    });
+
+    await logAuditEvent({
+      actorUserId: user.UserID,
+      actorRole: sessionUser.Role,
+      collegeId: user.CollegeID,
+      action: "AUTH_PASSWORD_CHANGED",
+      reason: "User changed password and other sessions were revoked",
     });
 
     return NextResponse.json({

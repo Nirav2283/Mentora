@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
+import { safeTimingEqual } from "@/app/lib/security";
 import { sendMeetingReminderEmail } from "@/app/lib/mentoringAlertsMail";
 import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 
@@ -24,7 +25,10 @@ async function authorizeRequest(req: Request): Promise<
   if (cronSecret) {
     const authHeader = req.headers.get("authorization");
     const cronHeader = req.headers.get("x-cron-secret");
-    if (authHeader === `Bearer ${cronSecret}` || cronHeader === cronSecret) {
+    if (
+      safeTimingEqual(authHeader, `Bearer ${cronSecret}`) ||
+      safeTimingEqual(cronHeader, cronSecret)
+    ) {
       return { authorized: true, collegeId: null };
     }
   }

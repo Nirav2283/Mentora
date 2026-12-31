@@ -10,6 +10,8 @@ import {
 } from "@/app/lib/schemaCodes";
 import { sendGenericSuperAdminMail } from "@/app/lib/billingServer";
 import { escapeEmailHtml } from "@/app/lib/emailTemplate";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +62,17 @@ export async function GET() {
     }
 
     const collegeId = sessionUser.CollegeID;
+    const rl = await checkDistributedRateLimit(
+      `admin-email-send:${sessionUser.UserID}`,
+      10,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many email campaigns sent recently. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
     const featureCheck = await checkFeatureAccess(
       collegeId,
       "featEmailReminders",
@@ -147,6 +160,17 @@ export async function POST(request: NextRequest) {
 
     const data = parsed.data;
     const collegeId = sessionUser.CollegeID;
+    const rl = await checkDistributedRateLimit(
+      `admin-email-send:${sessionUser.UserID}`,
+      10,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many email campaigns sent recently. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
     const featureCheck = await checkFeatureAccess(
       collegeId,
       "featEmailReminders",
@@ -270,16 +294,18 @@ export async function POST(request: NextRequest) {
         website: origin,
       });
 
-      const finalBodyHtml = replaceAdminVars({
-        input: data.bodyHtml,
-        isHtml: true,
-        name: target.name,
-        email: target.email,
-        collegeName,
-        department: target.department,
-        supportEmail,
-        website: origin,
-      });
+      const finalBodyHtml = sanitizeEmailHtml(
+        replaceAdminVars({
+          input: data.bodyHtml,
+          isHtml: true,
+          name: target.name,
+          email: target.email,
+          collegeName,
+          department: target.department,
+          supportEmail,
+          website: origin,
+        })
+      );
 
       try {
         await sendGenericSuperAdminMail({

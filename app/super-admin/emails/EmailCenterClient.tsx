@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 import {
   Bold,
   Building2,
@@ -836,7 +837,7 @@ export function EmailCenterClient() {
                 {previewMode ? (
                   <div
                     className="min-h-[220px] p-4 text-sm leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(previewHtml) }}
                   />
                 ) : (
                   <div

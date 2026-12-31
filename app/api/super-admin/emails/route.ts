@@ -15,6 +15,7 @@ import {
   sendGenericSuperAdminMail,
 } from "@/app/lib/billingServer";
 import { escapeEmailHtml } from "@/app/lib/emailTemplate";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 
 export const dynamic = "force-dynamic";
 
@@ -227,8 +228,9 @@ export async function POST(request: NextRequest) {
           website: origin,
         });
 
+        const safeRawHtml = sanitizeEmailHtml(data.bodyHtml);
         const finalBodyHtml = replaceTemplateVars({
-          input: data.bodyHtml,
+          input: safeRawHtml,
           isHtml: true,
           collegeName,
           adminName: order.BuyerName,
@@ -299,8 +301,9 @@ export async function POST(request: NextRequest) {
         website: origin,
       });
 
+      const safeRawHtml = sanitizeEmailHtml(data.bodyHtml);
       const finalBodyHtml = replaceTemplateVars({
-        input: data.bodyHtml,
+        input: safeRawHtml,
         isHtml: true,
         collegeName,
         adminName: order.BuyerName,
@@ -553,8 +556,9 @@ export async function POST(request: NextRequest) {
         website: origin,
       });
 
+      const safeRawHtml = sanitizeEmailHtml(data.bodyHtml);
       const finalBodyHtml = replaceTemplateVars({
-        input: data.bodyHtml,
+        input: safeRawHtml,
         isHtml: true,
         collegeName: target.collegeName,
         adminName: target.adminName,

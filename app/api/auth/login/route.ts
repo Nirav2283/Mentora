@@ -4,7 +4,9 @@ import bcrypt from "bcrypt";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 import { LoginSchema, formatZodErrorMessage } from "@/app/lib/validation";
-import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkAccountAndIpRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
+import { logAuditEvent } from "@/app/lib/audit";
 import {
   AccountStatusIds,
   ActivityStatusIds,
@@ -17,15 +19,10 @@ import {
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const rl = checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000);
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { error: "Too many login attempts. Please try again later." },
-        { status: 429 }
-      );
-    }
+    const sizeCheck = checkContentLength(req, 16 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
 
+    const ip = getClientIp(req);
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
 
@@ -39,6 +36,29 @@ export async function POST(req: Request) {
     const { Email, Password } = parsed.data;
     const normalizedEmail = Email.trim().toLowerCase();
 
+    const rl = await checkAccountAndIpRateLimit({
+      scope: "login",
+      accountKey: normalizedEmail,
+      ip,
+      accountLimit: 10,
+      ipLimit: 100, // high ceiling for shared campus NAT IPs
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      await logAuditEvent({
+        action: "AUTH_LOGIN_RATE_LIMITED",
+        reason: `Login rate limit exceeded (${rl.limitedBy || "UNKNOWN"})`,
+        metadata: { ip, limitedBy: rl.limitedBy },
+      });
+      return NextResponse.json(
+        { error: "Too many login attempts. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const user = await prisma.users.findFirst({
       where: {
         Email: { equals: normalizedEmail, mode: "insensitive" },
@@ -50,6 +70,11 @@ export async function POST(req: Request) {
     });
 
     if (!user) {
+      await logAuditEvent({
+        action: "AUTH_LOGIN_FAILED",
+        reason: "Unknown account login attempt",
+        metadata: { ip },
+      });
       return NextResponse.json({ error: "Invalid login" }, { status: 401 });
     }
 
@@ -84,6 +109,14 @@ export async function POST(req: Request) {
     const isMatch = await bcrypt.compare(Password, user.UserPassword.PasswordHash);
 
     if (!isMatch) {
+      await logAuditEvent({
+        actorUserId: user.UserID,
+        actorRole: RoleCodeById[user.RoleID],
+        collegeId: user.CollegeID,
+        action: "AUTH_LOGIN_FAILED",
+        reason: "Incorrect password",
+        metadata: { ip },
+      });
       return NextResponse.json(
         { error: "Username or Password is incorrect" },
         { status: 401 }

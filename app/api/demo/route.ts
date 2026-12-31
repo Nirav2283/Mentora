@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
-import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkDistributedRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
 import { SchemaCodes, generateUniqueSID } from "@/app/lib/schemaCodes";
 
 const demoInquirySchema = z.object({
@@ -48,15 +49,21 @@ const demoInquirySchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const sizeCheck = checkContentLength(req, 16 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
     const ip = getClientIp(req);
-    const rate = checkRateLimit(`demo-inquiry:${ip}`, 5, 10 * 60 * 1000);
+    const rate = await checkDistributedRateLimit(`demo-inquiry:${ip}`, 5, 10 * 60 * 1000);
     if (!rate.allowed) {
       return NextResponse.json(
         {
           success: false,
           message: `Too many requests. Please try again in ${rate.retryAfterSeconds} seconds.`,
         },
-        { status: 429 }
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
       );
     }
 

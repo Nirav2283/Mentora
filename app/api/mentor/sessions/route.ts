@@ -112,6 +112,16 @@ export async function POST(req: Request) {
       );
     }
 
+    if (assignment.ToDate && assignment.ToDate <= new Date()) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Cannot record a session for an ended mentorship assignment",
+        },
+        { status: 403 }
+      );
+    }
+
     if (NextMentoringDate && assignment.ToDate) {
       const nextDate = new Date(NextMentoringDate);
       const pairingEnd = new Date(assignment.ToDate);

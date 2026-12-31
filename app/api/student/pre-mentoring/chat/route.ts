@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
-import { checkRateLimit } from "@/app/lib/rateLimit";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
 
 export const maxDuration = 30;
 
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const rl = checkRateLimit(`voice-chat:${user.UserID}`, 40, 15 * 60 * 1000);
+    const rl = await checkDistributedRateLimit(`voice-chat:${user.UserID}`, 40, 15 * 60 * 1000);
     if (!rl.allowed) {
       return Response.json(
         { success: false, message: "Too many voice chat requests. Please wait a few minutes." },

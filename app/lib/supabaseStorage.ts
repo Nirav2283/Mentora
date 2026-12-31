@@ -40,7 +40,7 @@ function setCachedSignedUrl(path: string, url: string) {
 }
 
 function getSupabaseUrl(): string | undefined {
-  return process.env.SUPABASE_URL || process.env.SUPABASE_URL;
+  return process.env.SUPABASE_URL?.trim() || undefined;
 }
 
 function getSupabaseServiceKey(): string | undefined {
