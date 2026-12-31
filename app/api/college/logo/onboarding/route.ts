@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { verifySetupAdminToken } from "@/app/lib/schemaCodes";
+import { checkDistributedRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength, validateImageMagicBytes } from "@/app/lib/security";
 import {
   PROFILE_IMAGES_BUCKET,
   buildCollegeLogoPath,
@@ -20,6 +22,18 @@ const MAX_BYTES = 4 * 1024 * 1024;
  */
 export async function POST(req: Request) {
   try {
+    const sizeCheck = checkContentLength(req, MAX_BYTES + 256 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
+    const ip = getClientIp(req);
+    const rl = await checkDistributedRateLimit(`upload-logo-onboard:${ip}`, 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many upload attempts. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const formData = await req.formData();
     const collegeSid = String(formData.get("collegeSid") ?? "").trim();
     const file = formData.get("file");
@@ -81,7 +95,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const processed = await processCollegeLogoBuffer(Buffer.from(await file.arrayBuffer()));
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const magicCheck = validateImageMagicBytes(rawBuffer, file.type);
+    if (!magicCheck.valid) {
+      return NextResponse.json(
+        { success: false, message: magicCheck.reason },
+        { status: 400 }
+      );
+    }
+    const processed = await processCollegeLogoBuffer(rawBuffer);
     const nextPath = buildCollegeLogoPath(college.CollegeSID);
 
     const supabase = getSupabaseAdminClient();

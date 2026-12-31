@@ -3,7 +3,7 @@ import { generateText } from "ai";
 import { z } from "zod";
 import { getSessionUser } from "@/app/lib/auth";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
-import { checkRateLimit } from "@/app/lib/rateLimit";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
 import { DESCRIPTION_MAX_LENGTH, formatZodErrorMessage } from "@/app/lib/validation";
 
 export const maxDuration = 20;
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const rl = checkRateLimit(
+    const rl = await checkDistributedRateLimit(
       `polish-feedback:${user.UserID}`,
       30,
       15 * 60 * 1000

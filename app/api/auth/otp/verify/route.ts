@@ -4,7 +4,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { emailSchema, formatZodErrorMessage } from "@/app/lib/validation";
-import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkAccountAndIpRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { checkContentLength } from "@/app/lib/security";
+import { logAuditEvent } from "@/app/lib/audit";
 import { OTP_MAX_ATTEMPTS, verifyOtpHash } from "@/app/lib/otp";
 import {
   AccountStatusIds,
@@ -34,15 +36,10 @@ function getDashboardPath(role: string): string {
 
 export async function POST(req: Request) {
   try {
-    const ip = getClientIp(req);
-    const ipLimit = checkRateLimit(`otp-verify-ip:${ip}`, 30, 15 * 60 * 1000);
-    if (!ipLimit.allowed) {
-      return NextResponse.json(
-        { success: false, message: "Too many verification attempts. Please try again later." },
-        { status: 429 }
-      );
-    }
+    const sizeCheck = checkContentLength(req, 8 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
 
+    const ip = getClientIp(req);
     const body = await req.json().catch(() => null);
     const parsed = VerifyOtpSchema.safeParse(body);
     if (!parsed.success) {
@@ -54,6 +51,24 @@ export async function POST(req: Request) {
 
     const email = parsed.data.email.trim().toLowerCase();
     const otp = parsed.data.otp.trim();
+
+    const rl = await checkAccountAndIpRateLimit({
+      scope: "otp-verify",
+      accountKey: email,
+      ip,
+      accountLimit: 12,
+      ipLimit: 120,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many verification attempts. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
 
     const user = await prisma.users.findFirst({
       where: { Email: { equals: email, mode: "insensitive" } },
@@ -125,6 +140,16 @@ export async function POST(req: Request) {
       });
 
       const remaining = Math.max(0, OTP_MAX_ATTEMPTS - nextAttempts);
+      if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+        await logAuditEvent({
+          actorUserId: user.UserID,
+          actorRole: RoleCodeById[user.RoleID],
+          collegeId: user.CollegeID,
+          action: "AUTH_OTP_EXHAUSTED",
+          reason: "Maximum OTP verification attempts exceeded",
+          metadata: { ip },
+        });
+      }
       return NextResponse.json(
         {
           success: false,

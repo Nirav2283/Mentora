@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 import {
   Bold,
   ChevronDown,
@@ -690,7 +691,7 @@ export function AdminEmailCenterClient() {
                 {previewMode ? (
                   <div
                     className="min-h-[220px] p-4 text-sm leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: previewHtml }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(previewHtml) }}
                   />
                 ) : (
                   <div

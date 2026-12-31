@@ -6,6 +6,8 @@ export const dynamic = "force-dynamic";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
+import { checkContentLength, validateImageMagicBytes } from "@/app/lib/security";
 import {
   PROFILE_IMAGES_BUCKET,
   buildProfileImagePath,
@@ -52,12 +54,27 @@ export async function POST(
       );
     }
 
+    const sizeCheck = checkContentLength(req, MAX_UPLOAD_BYTES + 256 * 1024);
+    if (!sizeCheck.ok) return sizeCheck.response;
+
+    const rl = await checkDistributedRateLimit(
+      `upload-photo:${sessionUser.UserID}`,
+      30,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many uploads. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     if (!isSupabaseStorageConfigured()) {
       return NextResponse.json(
         {
           success: false,
           message:
-            "Supabase Storage is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.",
+            "Supabase Storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.",
         },
         { status: 500 }
       );
@@ -122,8 +139,16 @@ export async function POST(
     }
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const magicCheck = validateImageMagicBytes(inputBuffer, file.type);
+    if (!magicCheck.valid) {
+      return NextResponse.json(
+        { success: false, message: magicCheck.reason },
+        { status: 400 }
+      );
+    }
+
     let outputBuffer: Buffer = inputBuffer;
-    let outputContentType = file.type.toLowerCase() === "image/webp" ? "image/webp" : file.type.toLowerCase();
+    let outputContentType = magicCheck.detectedMime;
 
     try {
       const sharpMod = await import("sharp");

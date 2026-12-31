@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { checkDistributedRateLimit } from "@/app/lib/rateLimit";
+import { neutralizeCsvCell } from "@/app/lib/security";
+import { logAuditEvent } from "@/app/lib/audit";
 import {
   ActivityStatusIds,
   AttendanceStatusCodeById,
@@ -10,18 +13,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? "" : String(v);
-  if (/[",\r\n]/.test(s)) {
-    return `"${s.replace(/"/g, '""')}"`;
-  }
-  return s;
-}
-
 function buildCsv(headers: string[], rows: unknown[][]): string {
   return [
-    headers.map(csvCell).join(","),
-    ...rows.map((r) => r.map(csvCell).join(",")),
+    headers.map(neutralizeCsvCell).join(","),
+    ...rows.map((r) => r.map(neutralizeCsvCell).join(",")),
   ].join("\n");
 }
 
@@ -35,6 +30,18 @@ export async function GET(req: NextRequest) {
     const sessionUser = await getSessionUser();
     if (!sessionUser || sessionUser.Role !== "ADMIN") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = await checkDistributedRateLimit(
+      `export:${sessionUser.UserID}`,
+      15,
+      15 * 60 * 1000
+    );
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many export requests. Please wait a few minutes." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
     }
 
     const type = req.nextUrl.searchParams.get("type") || "students";
@@ -195,11 +202,22 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Invalid export type" }, { status: 400 });
     }
 
+    await logAuditEvent({
+      actorUserId: sessionUser.UserID,
+      actorRole: "ADMIN",
+      collegeId,
+      action: "DATA_EXPORT_DOWNLOADED",
+      reason: `Exported ${type} CSV`,
+      metadata: { exportType: type },
+    });
+
     return new NextResponse(`\uFEFF${csv}`, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store, private, max-age=0",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {

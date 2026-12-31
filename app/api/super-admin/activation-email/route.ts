@@ -13,6 +13,7 @@ import {
 } from "@/app/lib/billingSchema";
 import { sendActivationInviteMail } from "@/app/lib/billingServer";
 import { escapeEmailHtml } from "@/app/lib/emailTemplate";
+import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 
 export const dynamic = "force-dynamic";
 
@@ -131,7 +132,7 @@ export async function POST(request: NextRequest) {
     };
 
     const finalSubject = replaceVars(data.subject, false);
-    const finalBodyHtml = replaceVars(data.bodyHtml, true);
+    const finalBodyHtml = sanitizeEmailHtml(replaceVars(data.bodyHtml, true));
 
     await prisma.$transaction(async (tx) => {
       await tx.ownerActivationInvites.updateMany({

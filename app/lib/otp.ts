@@ -6,13 +6,24 @@ export const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 seconds
 export const OTP_MAX_ATTEMPTS = 5;
 
 function getOtpKey(): string {
-  return (
+  const secret =
     process.env.OTP_SECRET ||
+    process.env.SESSION_SECRET ||
     process.env.JWT_SECRET ||
     process.env.GOOGLE_CLIENT_SECRET ||
-    process.env.EMAIL_PASS ||
-    "mentora-otp-hmac-key"
-  );
+    process.env.EMAIL_PASS;
+
+  if (secret && secret.trim().length > 0) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "OTP_SECRET is required in production. Refusing to use a fallback HMAC key."
+    );
+  }
+
+  return "mentora-dev-only-otp-hmac-key";
 }
 
 export function generateOtpCode(): string {

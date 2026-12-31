@@ -222,6 +222,7 @@ model Users {
   @@index([CollegeID])
   @@index([RoleID])
   @@index([AccountStatusID])
+  @@index([CollegeID, RoleID, AccountStatusID])
 }
 
 model Students {
@@ -247,6 +248,8 @@ model Students {
   @@unique([CollegeID, EnrollmentNo])
   @@index([CollegeID])
   @@index([DepartmentID])
+  @@index([CollegeID, ActivityStatusID])
+  @@index([CollegeID, CurrentSem])
 }
 
 model Mentors {
@@ -289,6 +292,8 @@ model StudentMentors {
   @@index([CollegeID])
   @@index([MentorID])
   @@index([StudentID])
+  @@index([CollegeID, MentorID, ToDate])
+  @@index([CollegeID, StudentID, ToDate])
 }
 
 model MentoringSessions {
@@ -323,6 +328,9 @@ model MentoringSessions {
   @@index([AttendanceStatusID])
   @@index([StressLevelID])
   @@index([LearnerTypeID])
+  @@index([StudentMentorID, DateOfMentoring])
+  @@index([NextMentoringDate])
+  @@index([ScheduledMeetingDate])
 }
 
 model PreMentoringIntakes {
@@ -425,6 +433,8 @@ model UserSessions {
   User       Users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
 
   @@index([UserID])
+  @@index([UserID, RevokedAt, ExpiresAt])
+  @@index([ExpiresAt])
 }
 
 model DemoInquiries {
@@ -600,6 +610,7 @@ model SubscriptionAuditLogs {
   @@index([CollegeID])
   @@index([CreatedAt])
   @@index([OrderID])
+  @@index([Action, CreatedAt])
 }
 
 model SubscriptionTerms {
@@ -669,4 +680,13 @@ model SubscriptionPlans {
   UpdatedAt            DateTime @updatedAt
 
   @@index([IsPublished, DisplayOrder])
+}
+
+model RateLimitBuckets {
+  Key       String   @id
+  Count     Int      @default(1)
+  ResetAt   DateTime
+  UpdatedAt DateTime @default(now())
+
+  @@index([ResetAt])
 }
