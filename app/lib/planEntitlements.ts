@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/app/lib/prisma";
 import { syncExpiredSubscriptions } from "@/app/lib/billingServer";
 import type { PlanSnapshotData } from "@/app/lib/billingSchema";
@@ -46,7 +47,7 @@ function emptyEntitlements(usage: CollegeEntitlements["usage"]): CollegeEntitlem
  * Fetches live plan entitlements and current resource usage for a college.
  * Server-only: never import from client components.
  */
-export async function getCollegeEntitlements(
+export const getCollegeEntitlements = cache(async function getCollegeEntitlements(
   collegeId: number
 ): Promise<CollegeEntitlements> {
   await syncExpiredSubscriptions(collegeId);
@@ -112,7 +113,7 @@ export async function getCollegeEntitlements(
       featCustomBranding: Boolean(snap.mentoraFeatures?.featCustomBranding),
     },
   };
-}
+});
 
 export async function checkResourceLimit(
   collegeId: number,

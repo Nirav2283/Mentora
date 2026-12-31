@@ -28,6 +28,8 @@ export default async function SuperAdminLayout({
     prisma.subscriptionAuditLogs
       .findMany({
         where: { Action: "CLOSURE_REQUESTED" },
+        orderBy: { CreatedAt: "desc" },
+        take: 200,
         select: { Metadata: true },
       })
       .catch(() => []),

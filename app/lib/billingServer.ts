@@ -182,8 +182,36 @@ export async function applyPaidOrderToExistingCollege({
  * so SubscriptionStatus and LifecycleStatus never stay stale (e.g. ENTERPRISE / PAID_ACTIVE)
  * after the plan end date has passed.
  */
-export async function syncExpiredSubscriptions(collegeId?: number) {
-  const now = new Date();
+const SYNC_TTL_MS = 5 * 60 * 1000; // 5 minutes per server instance
+const globalForSync = globalThis as unknown as {
+  __mentoraSyncCache?: Map<string, number>;
+};
+const syncCache = globalForSync.__mentoraSyncCache ?? new Map<string, number>();
+if (!globalForSync.__mentoraSyncCache) {
+  globalForSync.__mentoraSyncCache = syncCache;
+}
+
+export function invalidateExpirySyncCache(collegeId?: number) {
+  if (collegeId) {
+    syncCache.delete(`c:${collegeId}`);
+  } else {
+    syncCache.clear();
+  }
+}
+
+export async function syncExpiredSubscriptions(
+  collegeId?: number,
+  options?: { force?: boolean }
+) {
+  const cacheKey = collegeId ? `c:${collegeId}` : "all";
+  const nowMs = Date.now();
+  const lastRun = syncCache.get(cacheKey);
+  if (!options?.force && lastRun && nowMs - lastRun < SYNC_TTL_MS) {
+    return;
+  }
+  syncCache.set(cacheKey, nowMs);
+
+  const now = new Date(nowMs);
   const termWhere = collegeId
     ? { CollegeID: collegeId, Status: "ACTIVE", EndsAt: { lte: now } }
     : { Status: "ACTIVE", EndsAt: { lte: now } };

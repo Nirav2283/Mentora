@@ -33,25 +33,15 @@ export default async function DashboardLayout({
 
   const [
     entitlements,
-    freshCollege,
     profileImageUrl,
+    rawCollegeLogoUrl,
     lastTerm,
     lastOrder,
     currentSession,
   ] = await Promise.all([
     getCollegeEntitlements(sessionUser.CollegeID),
-    prisma.colleges.findUnique({
-      where: { CollegeID: sessionUser.CollegeID },
-      select: {
-        CollegeName: true,
-        CollegeCode: true,
-        LogoPath: true,
-        ActivityStatusID: true,
-        SubscriptionStatus: true,
-        SubscriptionEndsAt: true,
-      },
-    }),
     createSignedProfileImageUrl(sessionUser.ProfileImagePath),
+    createSignedProfileImageUrl(sessionUser.college.LogoPath),
     prisma.subscriptionTerms.findFirst({
       where: { CollegeID: sessionUser.CollegeID },
       orderBy: [{ EndsAt: "desc" }, { CreatedAt: "desc" }],
@@ -85,6 +75,8 @@ export default async function DashboardLayout({
       : Promise.resolve(null),
   ]);
 
+  const freshCollege = sessionUser.college;
+
   const collegeName =
     freshCollege?.CollegeName ||
     sessionUser.college?.CollegeName ||
@@ -95,7 +87,7 @@ export default async function DashboardLayout({
     "ACTIVE";
 
   const now = new Date();
-  const isBlocked = isCollegeAccessBlocked(freshCollege || sessionUser.college);
+  const isBlocked = isCollegeAccessBlocked(freshCollege);
   const collegeEndExpired = Boolean(
     freshCollege?.SubscriptionEndsAt &&
       new Date(freshCollege.SubscriptionEndsAt) <= now
@@ -152,7 +144,7 @@ export default async function DashboardLayout({
   };
 
   const collegeLogoUrl = entitlements.features.featCustomBranding
-    ? await createSignedProfileImageUrl(freshCollege?.LogoPath)
+    ? rawCollegeLogoUrl
     : null;
 
   const user = {

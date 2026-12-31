@@ -14,6 +14,8 @@ export interface SessionCollege {
   CollegeID: number;
   CollegeSID: string;
   CollegeName: string;
+  CollegeCode: string;
+  LogoPath: string | null;
   ActivityStatusID: number;
   SubscriptionStatus: string;
   SubscriptionEndsAt: Date | null;
@@ -84,6 +86,8 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
               CollegeID: true,
               CollegeSID: true,
               CollegeName: true,
+              CollegeCode: true,
+              LogoPath: true,
               ActivityStatusID: true,
               SubscriptionStatus: true,
               SubscriptionEndsAt: true,
@@ -151,6 +155,8 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
       CollegeID: u.College.CollegeID,
       CollegeSID: u.College.CollegeSID,
       CollegeName: u.College.CollegeName,
+      CollegeCode: u.College.CollegeCode,
+      LogoPath: u.College.LogoPath,
       ActivityStatusID: u.College.ActivityStatusID,
       SubscriptionStatus: u.College.SubscriptionStatus,
       SubscriptionEndsAt: u.College.SubscriptionEndsAt,
