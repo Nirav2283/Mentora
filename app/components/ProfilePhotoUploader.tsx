@@ -328,29 +328,35 @@ export function ProfilePhotoUploader({
 
       {/* Crop Modal */}
       {cropModalOpen && rawImageSrc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <div>
-                <h3 className="text-base font-bold text-foreground">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          <div
+            className="w-full max-w-md rounded-2xl border bg-background shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="flex items-start justify-between gap-4 border-b bg-card px-6 py-4 shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-foreground">
                   Crop Profile Photo
-                </h3>
-                <p className="text-xs text-muted-foreground">
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Drag to reposition and zoom to fit the circular avatar.
                 </p>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 disabled={busy}
                 onClick={() => {
                   setCropModalOpen(false);
                   if (rawImageSrc) URL.revokeObjectURL(rawImageSrc);
                   setRawImageSrc(null);
                 }}
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Close"
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
 
             <div className="relative h-72 w-full bg-neutral-950">
@@ -367,7 +373,7 @@ export function ProfilePhotoUploader({
               />
             </div>
 
-            <div className="space-y-4 p-5">
+            <div className="p-6">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -396,39 +402,39 @@ export function ProfilePhotoUploader({
                   <ZoomIn className="size-4" />
                 </button>
               </div>
+            </div>
 
-              <div className="flex items-center justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setCropModalOpen(false);
-                    if (rawImageSrc) URL.revokeObjectURL(rawImageSrc);
-                    setRawImageSrc(null);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleConfirmCrop}
-                  className="gap-1.5"
-                >
-                  {busy ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="size-4" />
-                      Apply Photo
-                    </>
-                  )}
-                </Button>
-              </div>
+            <div className="flex items-center justify-end gap-2 border-t bg-card px-6 py-4 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setCropModalOpen(false);
+                  if (rawImageSrc) URL.revokeObjectURL(rawImageSrc);
+                  setRawImageSrc(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={handleConfirmCrop}
+                className="gap-1.5"
+              >
+                {busy ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Check className="size-4" />
+                    Apply Photo
+                  </>
+                )}
+              </Button>
             </div>
           </div>
         </div>

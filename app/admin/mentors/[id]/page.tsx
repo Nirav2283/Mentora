@@ -4,7 +4,7 @@ import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import React from "react";
-import { Users, Clock, Calendar, Phone, Mail, Edit } from "lucide-react";
+import { Users, Clock, Calendar, Phone, Mail, Edit, CheckCircle2 } from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
@@ -130,6 +130,24 @@ export default async function MentorProfileView({
       return 0;
     });
 
+  const completedListRaw = currentPairings
+    .filter((sm) => {
+      const lastSession = sm.MentoringSessions[0];
+      if (!lastSession) return false;
+      const isPresent =
+        lastSession.AttendanceStatusID === AttendanceStatusIds.PRESENT;
+      const isOverdue = Boolean(
+        lastSession.NextMentoringDate &&
+          lastSession.NextMentoringDate < todayStart
+      );
+      return isPresent && !isOverdue;
+    })
+    .sort((a, b) => {
+      const aTime = a.MentoringSessions[0]?.DateOfMentoring?.getTime() ?? 0;
+      const bTime = b.MentoringSessions[0]?.DateOfMentoring?.getTime() ?? 0;
+      return bTime - aTime;
+    });
+
   const upcomingMeetings = upcomingMeetingsRaw.map((sm) => ({
     studentMentorSid: sm.StudentMentorSID,
     studentSid: sm.Student.StudentSID,
@@ -162,6 +180,26 @@ export default async function MentorProfileView({
         ? lastSession.NextMentoringDate.toISOString()
         : null,
       daysRemaining: getDaysRemaining(sm.ToDate),
+    };
+  });
+
+  const completedStudents = completedListRaw.map((sm) => {
+    const lastSession = sm.MentoringSessions[0];
+    return {
+      studentMentorSid: sm.StudentMentorSID,
+      studentSid: sm.Student.StudentSID,
+      studentName: sm.Student.User.Name,
+      enrollmentNo: sm.Student.EnrollmentNo,
+      departmentName: sm.Student.Department?.DepartmentName ?? null,
+      profileImageUrl: sm.Student.User?.ProfileImagePath
+        ? signedUrlMap[sm.Student.User.ProfileImagePath] ?? null
+        : null,
+      lastSessionDate: lastSession?.DateOfMentoring
+        ? lastSession.DateOfMentoring.toISOString()
+        : null,
+      nextMentoringDate: lastSession?.NextMentoringDate
+        ? lastSession.NextMentoringDate.toISOString()
+        : null,
     };
   });
 
@@ -223,8 +261,24 @@ export default async function MentorProfileView({
         </CardContent>
       </Card>
 
-      {/* Stats: Counts Only (Upcoming Pairings, Pending Meetings, Upcoming Meetings) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      {/* Stats: Counts Only (Completed Students, Upcoming Pairings, Pending Meetings, Upcoming Meetings) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Card>
+          <CardContent className="p-6 flex items-center gap-4">
+            <div className="size-12 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+              <CheckCircle2 className="size-6" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground font-medium">
+                Completed Students
+              </p>
+              <h2 className="text-2xl font-bold text-emerald-600">
+                {completedStudents.length}
+              </h2>
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardContent className="p-6 flex items-center gap-4">
             <div className="size-12 rounded-full bg-muted flex items-center justify-center text-foreground">
@@ -274,10 +328,11 @@ export default async function MentorProfileView({
         </Card>
       </div>
 
-      {/* Mentor Dashboard Tables: Upcoming Mentoring, Pending Students, Upcoming Pairings */}
+      {/* Mentor Dashboard Tables: Upcoming Mentoring, Pending Students, Completed Students, Upcoming Pairings */}
       <MentorDashboardTablesClient
         upcomingMeetings={upcomingMeetings}
         pendingStudents={pendingStudents}
+        completedStudents={completedStudents}
         upcomingPairings={upcomingPairings}
       />
     </div>

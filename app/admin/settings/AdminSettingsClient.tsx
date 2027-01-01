@@ -1189,7 +1189,7 @@ export function AdminSettingsClient({
                       <strong>{inst.collegeName}</strong>. Mentora support will follow up by email before taking any action.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
-                  <div className="py-2">
+                  <div className="px-6 py-4">
                     <Textarea
                       rows={3}
                       placeholder="Reason for cancellation request..."

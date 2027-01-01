@@ -319,11 +319,17 @@ export async function sendGenericSuperAdminMail({
   subject,
   bodyHtml,
   preheader,
+  fromName,
+  replyTo,
+  footerNote,
 }: {
   to: string;
   subject: string;
   bodyHtml: string;
   preheader?: string;
+  fromName?: string;
+  replyTo?: string;
+  footerNote?: string;
 }) {
   const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -335,7 +341,7 @@ export async function sendGenericSuperAdminMail({
 
   const html = mentoraEmailTemplate({
     preheader: preheader || subject,
-    footerNote: "Sent by Mentora Super Admin.",
+    footerNote: footerNote || "Sent by Mentora Super Admin.",
     body: `
       <div style="font-size:15px; color:#374151; line-height:1.65;">
         ${bodyHtml}
@@ -343,8 +349,11 @@ export async function sendGenericSuperAdminMail({
     `,
   });
 
+  const safeFromName = (fromName || "Mentora").replace(/[\r\n"]/g, "").trim();
+
   await transporter.sendMail({
-    from: `"Mentora" <${process.env.EMAIL_USER}>`,
+    from: `"${safeFromName}" <${process.env.EMAIL_USER}>`,
+    ...(replyTo ? { replyTo } : {}),
     to,
     subject,
     html,

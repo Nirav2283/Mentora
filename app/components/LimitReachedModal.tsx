@@ -52,10 +52,10 @@ export function LimitReachedModal({
       aria-labelledby="limit-modal-title"
     >
       <div
-        className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border bg-card px-6 py-4">
+        <div className="flex items-start justify-between gap-4 border-b bg-card px-6 py-4 shrink-0">
           <div className="flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
               <AlertTriangle className="size-5" />
@@ -78,14 +78,15 @@ export function LimitReachedModal({
               )}
             </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             aria-label="Close"
           >
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
 
         <div className="space-y-4 p-6 text-sm text-foreground">
@@ -123,7 +124,7 @@ export function LimitReachedModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/20 px-6 py-4">
+        <div className="flex items-center justify-end gap-2 border-t bg-card px-6 py-4 shrink-0">
           <Button type="button" variant="outline" onClick={onClose}>
             Close
           </Button>

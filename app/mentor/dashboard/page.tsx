@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, Calendar, TrendingUp, MessageCircle, Clock } from "lucide-react";
+import { Users, Calendar, TrendingUp, MessageCircle, Clock, CheckCircle2, Eye } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
@@ -60,6 +60,7 @@ const MentorshipDashboard = async () => {
         ToDate: true,
         Student: {
           select: {
+            StudentSID: true,
             CurrentSem: true,
             Department: { select: { DepartmentName: true } },
             User: { select: { Name: true, MobileNo: true, ProfileImagePath: true } },
@@ -130,6 +131,24 @@ const MentorshipDashboard = async () => {
       return 0;
     });
 
+  const completedList = currentPairings
+    .filter((sm) => {
+      const lastSession = sm.MentoringSessions[0];
+      if (!lastSession) return false;
+      const isPresent =
+        lastSession.AttendanceStatusID === AttendanceStatusIds.PRESENT;
+      const isOverdue = Boolean(
+        lastSession.NextMentoringDate &&
+          lastSession.NextMentoringDate < todayStart
+      );
+      return isPresent && !isOverdue;
+    })
+    .sort((a, b) => {
+      const aTime = a.MentoringSessions[0]?.DateOfMentoring?.getTime() ?? 0;
+      const bTime = b.MentoringSessions[0]?.DateOfMentoring?.getTime() ?? 0;
+      return bTime - aTime;
+    });
+
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header */}
@@ -143,8 +162,10 @@ const MentorshipDashboard = async () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
         <StatCard label="Active Mentees" value={currentPairings.length} />
+        <StatCard label="Completed Students" value={completedList.length}
+          trend={completedList.length > 0 ? "Up to date" : undefined} />
         <StatCard label="Upcoming Pairings" value={upcomingPairings.length} />
         <StatCard label="Upcoming Meetings" value={upcomingList.length} />
         <StatCard label="Pending Mentoring" value={pendingList.length}
@@ -360,71 +381,146 @@ const MentorshipDashboard = async () => {
         </Card>
       </div>
 
-      {/* Upcoming Pairings */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="size-5 text-primary" />
-            Upcoming Pairings
-          </CardTitle>
-          <Link href="/mentor/students" className="text-sm text-muted-foreground font-semibold hover:text-foreground">
-            View All
-          </Link>
-        </CardHeader>
-        {upcomingPairings.length === 0 ? (
-          <EmptyState
-            icon={<Clock className="size-6" />}
-            title="No upcoming pairings"
-            description="All assigned students are already in active mentorship pairings."
-          />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Student Name</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Semester</TableHead>
-                <TableHead className="text-right">Start Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {upcomingPairings.slice(0, 5).map((sm) => (
-                <TableRow key={sm.StudentMentorID}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <ProfileAvatar
-                        name={sm.Student.User.Name}
-                        src={
-                          sm.Student.User?.ProfileImagePath
-                            ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
-                            : null
-                        }
-                        size="sm"
-                      />
-                      <span className="text-sm font-medium">
-                        {sm.Student.User.Name}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {sm.Student.Department?.DepartmentName || "General"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-muted-foreground font-medium">
-                    {sm.Student.CurrentSem ?? "-"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant="secondary">
-                      Starts: {new Date(sm.FromDate).toLocaleDateString()}
-                    </Badge>
-                  </TableCell>
+      {/* Completed Students & Upcoming Pairings */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Completed Students */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle2 className="size-5 text-emerald-600" />
+              Completed Students
+            </CardTitle>
+            <Link href="/mentor/students" className="text-sm text-muted-foreground font-semibold hover:text-foreground">
+              View All
+            </Link>
+          </CardHeader>
+          {completedList.length === 0 ? (
+            <EmptyState
+              icon={<CheckCircle2 className="size-6" />}
+              title="No completed students yet"
+              description="Students marked Present with no overdue follow-up will appear here."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Last Session</TableHead>
+                  <TableHead className="text-right">Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {completedList.slice(0, 5).map((sm) => {
+                  const lastSession = sm.MentoringSessions[0];
+                  return (
+                    <TableRow key={sm.StudentMentorID}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <ProfileAvatar
+                            name={sm.Student.User.Name}
+                            src={
+                              sm.Student.User?.ProfileImagePath
+                                ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
+                                : null
+                            }
+                            size="sm"
+                          />
+                          <span className="text-sm font-medium">
+                            {sm.Student.User.Name}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground font-medium whitespace-nowrap">
+                        {lastSession?.DateOfMentoring
+                          ? new Date(lastSession.DateOfMentoring).toLocaleDateString()
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <Badge variant="success">Completed</Badge>
+                          <Link
+                            href={`/mentor/students/${sm.Student.StudentSID}`}
+                            title="View Student Profile"
+                            className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                          >
+                            <Eye className="size-4" />
+                          </Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+
+        {/* Upcoming Pairings */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="size-5 text-primary" />
+              Upcoming Pairings
+            </CardTitle>
+            <Link href="/mentor/students" className="text-sm text-muted-foreground font-semibold hover:text-foreground">
+              View All
+            </Link>
+          </CardHeader>
+          {upcomingPairings.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="size-6" />}
+              title="No upcoming pairings"
+              description="All assigned students are already in active mentorship pairings."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Department</TableHead>
+                  <TableHead>Semester</TableHead>
+                  <TableHead className="text-right">Start Date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {upcomingPairings.slice(0, 5).map((sm) => (
+                  <TableRow key={sm.StudentMentorID}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <ProfileAvatar
+                          name={sm.Student.User.Name}
+                          src={
+                            sm.Student.User?.ProfileImagePath
+                              ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
+                              : null
+                          }
+                          size="sm"
+                        />
+                        <span className="text-sm font-medium">
+                          {sm.Student.User.Name}
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {sm.Student.Department?.DepartmentName || "General"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground font-medium">
+                      {sm.Student.CurrentSem ?? "-"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant="secondary">
+                        Starts: {new Date(sm.FromDate).toLocaleDateString()}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      </div>
     </div>
   );
 };

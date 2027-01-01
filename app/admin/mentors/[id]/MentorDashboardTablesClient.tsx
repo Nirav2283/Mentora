@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Calendar, Users, Clock, Eye } from "lucide-react";
+import { Calendar, Users, Clock, Eye, CheckCircle2 } from "lucide-react";
 import { Card, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -53,15 +53,28 @@ export interface UpcomingPairingRow {
   fromDate: string;
 }
 
+export interface CompletedStudentRow {
+  studentMentorSid: string;
+  studentSid: string;
+  studentName: string;
+  enrollmentNo: string;
+  departmentName: string | null;
+  profileImageUrl: string | null;
+  lastSessionDate: string | null;
+  nextMentoringDate: string | null;
+}
+
 interface Props {
   upcomingMeetings: UpcomingMeetingRow[];
   pendingStudents: PendingStudentRow[];
+  completedStudents: CompletedStudentRow[];
   upcomingPairings: UpcomingPairingRow[];
 }
 
 export default function MentorDashboardTablesClient({
   upcomingMeetings,
   pendingStudents,
+  completedStudents,
   upcomingPairings,
 }: Props) {
   const [upcomingPage, setUpcomingPage] = useState(1);
@@ -72,6 +85,9 @@ export default function MentorDashboardTablesClient({
 
   const [pairingsPage, setPairingsPage] = useState(1);
   const [pairingsPageSize, setPairingsPageSize] = useState(5);
+
+  const [completedPage, setCompletedPage] = useState(1);
+  const [completedPageSize, setCompletedPageSize] = useState(5);
 
   const safeUpcomingPage = Math.min(
     upcomingPage,
@@ -98,6 +114,15 @@ export default function MentorDashboardTablesClient({
   const pagedPairings = upcomingPairings.slice(
     (safePairingsPage - 1) * pairingsPageSize,
     safePairingsPage * pairingsPageSize
+  );
+
+  const safeCompletedPage = Math.min(
+    completedPage,
+    Math.max(1, Math.ceil(completedStudents.length / completedPageSize))
+  );
+  const pagedCompleted = completedStudents.slice(
+    (safeCompletedPage - 1) * completedPageSize,
+    safeCompletedPage * completedPageSize
   );
 
   return (
@@ -314,96 +339,183 @@ export default function MentorDashboardTablesClient({
         </Card>
       </div>
 
-      {/* Upcoming Pairings */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="size-5 text-primary" />
-            Upcoming Pairings
-          </CardTitle>
-          <Badge variant="secondary">{upcomingPairings.length}</Badge>
-        </CardHeader>
-        {upcomingPairings.length === 0 ? (
-          <EmptyState
-            icon={<Clock className="size-6" />}
-            title="No upcoming pairings"
-            description="All assigned students are already in active mentorship pairings."
-          />
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead>Student Name</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Semester</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pagedPairings.map((row) => (
-                  <TableRow key={row.studentMentorSid}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <ProfileAvatar
-                          name={row.studentName}
-                          src={row.profileImageUrl}
-                          size="sm"
-                        />
-                        <div>
-                          <div className="text-sm font-bold text-foreground">
-                            {row.studentName}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {row.enrollmentNo}
+      {/* Completed Students & Upcoming Pairings */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Completed Students */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle2 className="size-5 text-emerald-600" />
+              Completed Students
+            </CardTitle>
+            <Badge variant="success">{completedStudents.length}</Badge>
+          </CardHeader>
+          {completedStudents.length === 0 ? (
+            <EmptyState
+              icon={<CheckCircle2 className="size-6" />}
+              title="No completed students yet"
+              description="Students marked Present with no overdue follow-up will appear here."
+            />
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead>Student Name</TableHead>
+                    <TableHead>Last Session</TableHead>
+                    <TableHead className="text-right">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagedCompleted.map((row) => (
+                    <TableRow key={row.studentMentorSid}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <ProfileAvatar
+                            name={row.studentName}
+                            src={row.profileImageUrl}
+                            size="sm"
+                          />
+                          <div>
+                            <div className="text-sm font-bold text-foreground">
+                              {row.studentName}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {row.enrollmentNo}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">
-                        {row.departmentName || "General"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground font-medium">
-                      {row.currentSem ?? "-"}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        Starts: {new Date(row.fromDate).toLocaleDateString()}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/admin/students/${row.studentSid}`}>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-8 text-muted-foreground hover:text-foreground"
-                          title="View Student Profile"
-                        >
-                          <Eye className="size-4" />
-                        </Button>
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <PaginationBar
-              currentPage={safePairingsPage}
-              totalItems={upcomingPairings.length}
-              pageSize={pairingsPageSize}
-              itemLabel="pairings"
-              onPageChange={setPairingsPage}
-              onPageSizeChange={(size) => {
-                setPairingsPageSize(size);
-                setPairingsPage(1);
-              }}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground font-medium whitespace-nowrap">
+                        {row.lastSessionDate
+                          ? new Date(row.lastSessionDate).toLocaleDateString()
+                          : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <Badge variant="success">Completed</Badge>
+                          <Link href={`/admin/students/${row.studentSid}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8 text-muted-foreground hover:text-foreground"
+                              title="View Student Profile"
+                            >
+                              <Eye className="size-4" />
+                            </Button>
+                          </Link>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PaginationBar
+                currentPage={safeCompletedPage}
+                totalItems={completedStudents.length}
+                pageSize={completedPageSize}
+                itemLabel="students"
+                onPageChange={setCompletedPage}
+                onPageSizeChange={(size) => {
+                  setCompletedPageSize(size);
+                  setCompletedPage(1);
+                }}
+              />
+            </>
+          )}
+        </Card>
+
+        {/* Upcoming Pairings */}
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="size-5 text-primary" />
+              Upcoming Pairings
+            </CardTitle>
+            <Badge variant="secondary">{upcomingPairings.length}</Badge>
+          </CardHeader>
+          {upcomingPairings.length === 0 ? (
+            <EmptyState
+              icon={<Clock className="size-6" />}
+              title="No upcoming pairings"
+              description="All assigned students are already in active mentorship pairings."
             />
-          </>
-        )}
-      </Card>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead>Student Name</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Semester</TableHead>
+                    <TableHead>Start Date</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pagedPairings.map((row) => (
+                    <TableRow key={row.studentMentorSid}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <ProfileAvatar
+                            name={row.studentName}
+                            src={row.profileImageUrl}
+                            size="sm"
+                          />
+                          <div>
+                            <div className="text-sm font-bold text-foreground">
+                              {row.studentName}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {row.enrollmentNo}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {row.departmentName || "General"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground font-medium">
+                        {row.currentSem ?? "-"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">
+                          Starts: {new Date(row.fromDate).toLocaleDateString()}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Link href={`/admin/students/${row.studentSid}`}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground hover:text-foreground"
+                            title="View Student Profile"
+                          >
+                            <Eye className="size-4" />
+                          </Button>
+                        </Link>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <PaginationBar
+                currentPage={safePairingsPage}
+                totalItems={upcomingPairings.length}
+                pageSize={pairingsPageSize}
+                itemLabel="pairings"
+                onPageChange={setPairingsPage}
+                onPageSizeChange={(size) => {
+                  setPairingsPageSize(size);
+                  setPairingsPage(1);
+                }}
+              />
+            </>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

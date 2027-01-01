@@ -121,14 +121,14 @@ export function PlanExpiredPopup({
       aria-labelledby="plan-expired-modal-title"
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-border bg-card shadow-2xl"
+        className="w-full max-w-lg overflow-hidden rounded-2xl border bg-background shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Subtle Mentora Theme Top Accent */}
         <div className={`h-1 w-full ${accentBarClass}`} />
 
         {/* Header */}
-        <div className="px-6 pt-5 pb-4 border-b border-border">
+        <div className="bg-card px-6 pt-5 pb-4 border-b border-border">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1">
               <div

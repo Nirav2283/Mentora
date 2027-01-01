@@ -1036,7 +1036,7 @@ export function OrdersClient() {
           if (!open && !deleting) setDeletingOrder(null);
         }}
       >
-        <AlertDialogContent className="w-[calc(100%-1.5rem)] rounded-2xl p-6 sm:w-full sm:p-8">
+        <AlertDialogContent className="w-[calc(100%-1.5rem)] sm:w-full">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Order?</AlertDialogTitle>
             <AlertDialogDescription>

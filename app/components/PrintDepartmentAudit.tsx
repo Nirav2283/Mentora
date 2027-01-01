@@ -17,6 +17,7 @@ export interface DepartmentAuditRow {
 
 export interface PrintDepartmentAuditProps {
   collegeName: string;
+  collegeLogoUrl?: string | null;
   overall: {
     totalStudents: number;
     totalMentors: number;
@@ -29,6 +30,7 @@ export interface PrintDepartmentAuditProps {
 
 export function PrintDepartmentAuditButton({
   collegeName,
+  collegeLogoUrl,
   overall,
   departments,
 }: PrintDepartmentAuditProps) {
@@ -62,11 +64,19 @@ export function PrintDepartmentAuditButton({
             </p>
           </div>
           <div className="text-right">
-            <img
-              src="/Mentora.png"
-              alt="Mentora"
-              className="h-7 w-auto object-contain ml-auto mb-1"
-            />
+            {collegeLogoUrl ? (
+              <img
+                src={collegeLogoUrl}
+                alt={collegeName}
+                className="h-12 max-w-[180px] w-auto object-contain object-right ml-auto mb-1"
+              />
+            ) : (
+              <img
+                src="/Mentora.png"
+                alt="Mentora"
+                className="h-7 w-auto object-contain ml-auto mb-1"
+              />
+            )}
             <p className="text-[10px] text-neutral-600">
               Generated:{" "}
               {new Date().toLocaleDateString("en-IN", {
@@ -215,6 +225,17 @@ export function PrintDepartmentAuditButton({
             </p>
           </div>
         </div>
+
+        {collegeLogoUrl && (
+          <div className="mt-8 pt-2 border-t border-neutral-300 flex items-center justify-end gap-1.5 text-[9px] text-neutral-500">
+            <span>Powered by</span>
+            <img
+              src="/Mentora.png"
+              alt="Mentora"
+              className="h-3.5 w-auto object-contain opacity-80"
+            />
+          </div>
+        )}
       </div>
     </>
   );

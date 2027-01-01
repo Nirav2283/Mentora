@@ -59,9 +59,12 @@ export default async function StudentProfile({
 
   if (!student) notFound();
 
-  const studentPhotoUrl = await createSignedProfileImageUrl(
-    student.User?.ProfileImagePath
-  );
+  const [studentPhotoUrl, collegeLogoUrl] = await Promise.all([
+    createSignedProfileImageUrl(student.User?.ProfileImagePath),
+    entitlements.features.featCustomBranding
+      ? createSignedProfileImageUrl(user.college.LogoPath)
+      : Promise.resolve(null),
+  ]);
 
   // FlatMap to collect all sessions from all mentors the student has had
   const rawSessions = student?.StudentMentors?.flatMap((sm) => sm.MentoringSessions) ?? [];
@@ -157,6 +160,7 @@ export default async function StudentProfile({
           <div className="flex justify-end">
             <PrintStudentDossierControls
               collegeName={student.College?.CollegeName || "College"}
+              collegeLogoUrl={collegeLogoUrl}
               student={{
                 StudentName: student.User.Name,
                 EnrollmentNo: student.EnrollmentNo,

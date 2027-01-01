@@ -18,6 +18,7 @@ export interface PrintableSession {
 
 export interface PrintStudentDossierProps {
   collegeName: string;
+  collegeLogoUrl?: string | null;
   student: {
     StudentName: string;
     EnrollmentNo: string;
@@ -44,6 +45,7 @@ function formatDate(dateStr: string | null): string {
 
 export function PrintStudentDossierControls({
   collegeName,
+  collegeLogoUrl,
   student,
   attendancePercentage,
   sessions,
@@ -95,11 +97,19 @@ export function PrintStudentDossierControls({
             </p>
           </div>
           <div className="text-right">
-            <img
-              src="/Mentora.png"
-              alt="Mentora"
-              className="h-7 w-auto object-contain ml-auto mb-1"
-            />
+            {collegeLogoUrl ? (
+              <img
+                src={collegeLogoUrl}
+                alt={collegeName}
+                className="h-12 max-w-[180px] w-auto object-contain object-right ml-auto mb-1"
+              />
+            ) : (
+              <img
+                src="/Mentora.png"
+                alt="Mentora"
+                className="h-7 w-auto object-contain ml-auto mb-1"
+              />
+            )}
             <p className="text-[10px] text-neutral-600">
               Generated: {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
             </p>
@@ -261,6 +271,17 @@ export function PrintStudentDossierControls({
             </p>
           </div>
         </div>
+
+        {collegeLogoUrl && (
+          <div className="mt-8 pt-2 border-t border-neutral-300 flex items-center justify-end gap-1.5 text-[9px] text-neutral-500">
+            <span>Powered by</span>
+            <img
+              src="/Mentora.png"
+              alt="Mentora"
+              className="h-3.5 w-auto object-contain opacity-80"
+            />
+          </div>
+        )}
       </div>
     </>
   );

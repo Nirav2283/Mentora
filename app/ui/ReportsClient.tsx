@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Star, Calendar, TrendingUp, BarChart2, Layers } from "lucide-react";
+import { Star, Calendar, TrendingUp, BarChart2, Layers, RotateCcw } from "lucide-react";
 import {
     ResponsiveContainer,
     AreaChart,
@@ -37,8 +37,16 @@ export interface MonthlyStatPoint {
     uniqueStudents: number;
 }
 
+export interface CompactSessionRecord {
+    date: string | null;
+    attendance: "P" | "A" | null;
+    highStress: boolean;
+    deptSid: string | null;
+}
+
 interface ReportsClientProps {
     collegeName: string;
+    collegeLogoUrl?: string | null;
     totalStudents: number;
     totalMentors: number;
     totalSessions: number;
@@ -46,13 +54,13 @@ interface ReportsClientProps {
     presentSessions: number;
     absentSessions: number;
     avgRatingMentor: string;
-    avgRatingStudent: string;
     monthlySessions: number;
     attendanceStats: number;
     highStressCases: number;
     departmentStats: DepartmentAuditRow[];
     availableYears: number[];
     yearlyMonthlyStats: Record<number, MonthlyStatPoint[]>;
+    sessionRecords?: CompactSessionRecord[];
     canPrintRecords?: boolean;
 }
 
@@ -201,6 +209,7 @@ function CustomMonthlyBarTooltip({
 
 const ReportsClient: React.FC<ReportsClientProps> = ({
     collegeName,
+    collegeLogoUrl,
     totalStudents,
     totalMentors,
     totalSessions,
@@ -208,16 +217,22 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
     presentSessions,
     absentSessions,
     avgRatingMentor,
-    avgRatingStudent,
     monthlySessions,
     attendanceStats,
     highStressCases,
     departmentStats,
     availableYears,
     yearlyMonthlyStats,
+    sessionRecords = [],
     canPrintRecords = true,
 }) => {
     const defaultYear = availableYears[0] ?? new Date().getFullYear();
+
+    const [filterMode, setFilterMode] = useState<"ALL" | "YEAR" | "MONTH" | "CUSTOM">("ALL");
+    const [filterYear, setFilterYear] = useState<string>(String(defaultYear));
+    const [filterMonth, setFilterMonth] = useState<string>(String(new Date().getMonth()));
+    const [fromDate, setFromDate] = useState<string>("");
+    const [toDate, setToDate] = useState<string>("");
 
     const [viewMode, setViewMode] = useState<"yearly" | "monthly">("yearly");
     const [selectedYear, setSelectedYear] = useState<number>(defaultYear);
@@ -286,16 +301,132 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
         return selectedYearMonthlyRows[idx] ?? null;
     }, [selectedMonth, selectedYearMonthlyRows]);
 
+    const isFilterActive =
+        filterMode === "YEAR" ||
+        filterMode === "MONTH" ||
+        (filterMode === "CUSTOM" && Boolean(fromDate || toDate));
+
+    const filteredMetrics = useMemo(() => {
+        if (!isFilterActive) {
+            return {
+                totalSessions,
+                presentSessions,
+                absentSessions,
+                highStressCases,
+                attendanceRate: attendanceStats,
+                periodCount: monthlySessions,
+                periodLabel: "This Month",
+                rangeSummary: "All Time",
+                departments: departmentStats,
+            };
+        }
+
+        const matched = sessionRecords.filter((rec) => {
+            if (!rec.date) return false;
+            if (filterMode === "YEAR") {
+                return rec.date.startsWith(`${filterYear}-`);
+            }
+            if (filterMode === "MONTH") {
+                const mm = String(Number(filterMonth) + 1).padStart(2, "0");
+                return rec.date.startsWith(`${filterYear}-${mm}-`);
+            }
+            if (filterMode === "CUSTOM") {
+                if (fromDate && rec.date < fromDate) return false;
+                if (toDate && rec.date > toDate) return false;
+                return true;
+            }
+            return true;
+        });
+
+        let present = 0;
+        let absent = 0;
+        let withStatus = 0;
+        let highStress = 0;
+        const deptAgg = new Map<string, { total: number; present: number; withStatus: number; highStress: number }>();
+
+        for (const r of matched) {
+            if (r.attendance === "P") {
+                present++;
+                withStatus++;
+            } else if (r.attendance === "A") {
+                absent++;
+                withStatus++;
+            }
+            if (r.highStress) highStress++;
+            if (r.deptSid) {
+                const cur = deptAgg.get(r.deptSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0 };
+                cur.total++;
+                if (r.attendance) {
+                    cur.withStatus++;
+                    if (r.attendance === "P") cur.present++;
+                }
+                if (r.highStress) cur.highStress++;
+                deptAgg.set(r.deptSid, cur);
+            }
+        }
+
+        const departments = departmentStats.map((d) => {
+            const agg = deptAgg.get(d.departmentSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0 };
+            return {
+                ...d,
+                totalSessions: agg.total,
+                highStressCases: agg.highStress,
+                attendanceRate: agg.withStatus > 0 ? (agg.present / agg.withStatus) * 100 : 0,
+            };
+        });
+
+        const periodLabel =
+            filterMode === "YEAR"
+                ? `In ${filterYear}`
+                : filterMode === "MONTH"
+                    ? `${FULL_MONTH_NAMES[Number(filterMonth)].slice(0, 3)} ${filterYear}`
+                    : "Custom Range";
+
+        const rangeSummary =
+            filterMode === "YEAR"
+                ? `Year ${filterYear}`
+                : filterMode === "MONTH"
+                    ? `${FULL_MONTH_NAMES[Number(filterMonth)]} ${filterYear}`
+                    : `${fromDate || "Start"} → ${toDate || "Today"}`;
+
+        return {
+            totalSessions: matched.length,
+            presentSessions: present,
+            absentSessions: absent,
+            highStressCases: highStress,
+            attendanceRate: withStatus > 0 ? (present / withStatus) * 100 : 0,
+            periodCount: matched.length,
+            periodLabel,
+            rangeSummary,
+            departments,
+        };
+    }, [
+        isFilterActive,
+        filterMode,
+        filterYear,
+        filterMonth,
+        fromDate,
+        toDate,
+        sessionRecords,
+        totalSessions,
+        presentSessions,
+        absentSessions,
+        highStressCases,
+        attendanceStats,
+        monthlySessions,
+        departmentStats,
+    ]);
+
     const attendanceDonutData = useMemo(() => {
         const items = [
-            { name: "Present", value: presentSessions, color: "#f59e0b" },
-            { name: "Absent", value: absentSessions, color: "#ef4444" },
+            { name: "Present", value: filteredMetrics.presentSessions, color: "#f59e0b" },
+            { name: "Absent", value: filteredMetrics.absentSessions, color: "#ef4444" },
             { name: "Pending", value: pendingSessions, color: "#cbd5e1" },
         ].filter((d) => d.value > 0);
         return items.length > 0
             ? items
             : [{ name: "No Data", value: 1, color: "#e2e8f0" }];
-    }, [presentSessions, absentSessions, pendingSessions]);
+    }, [filteredMetrics.presentSessions, filteredMetrics.absentSessions, pendingSessions]);
 
     const yearSelectOptions = availableYears.map((yr) => ({
         value: String(yr),
@@ -326,29 +457,141 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                     {canPrintRecords && (
                         <PrintDepartmentAuditButton
                             collegeName={collegeName}
+                            collegeLogoUrl={collegeLogoUrl}
                             overall={{
                                 totalStudents,
                                 totalMentors,
-                                totalSessions,
-                                attendanceRate: attendanceStats,
-                                highStressCases,
+                                totalSessions: filteredMetrics.totalSessions,
+                                attendanceRate: filteredMetrics.attendanceRate,
+                                highStressCases: filteredMetrics.highStressCases,
                             }}
-                            departments={departmentStats}
+                            departments={filteredMetrics.departments}
                         />
                     )}
                 </div>
 
+                {/* Period Filter Toolbar */}
+                <Card className="print:hidden">
+                    <CardContent className="p-4 flex flex-wrap items-end gap-3">
+                        <div className="space-y-1 min-w-[190px]">
+                            <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                                <Calendar className="size-3.5" />
+                                Review Period
+                            </label>
+                            <ThemedSelect
+                                value={filterMode}
+                                onChange={(v: string) => {
+                                    const mode = v as "ALL" | "YEAR" | "MONTH" | "CUSTOM";
+                                    setFilterMode(mode);
+                                    if (mode === "YEAR" || mode === "MONTH") {
+                                        handlePrimaryYearChange(filterYear);
+                                    }
+                                }}
+                                options={[
+                                    { value: "ALL", label: "All Time" },
+                                    { value: "YEAR", label: "Year Wise" },
+                                    { value: "MONTH", label: "Month Wise" },
+                                    { value: "CUSTOM", label: "Custom Date Range" },
+                                ]}
+                            />
+                        </div>
+
+                        {(filterMode === "YEAR" || filterMode === "MONTH") && (
+                            <div className="space-y-1 min-w-[130px]">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    Year
+                                </label>
+                                <ThemedSelect
+                                    value={filterYear}
+                                    onChange={(v: string) => {
+                                        setFilterYear(v);
+                                        handlePrimaryYearChange(v);
+                                    }}
+                                    options={yearSelectOptions}
+                                />
+                            </div>
+                        )}
+
+                        {filterMode === "MONTH" && (
+                            <div className="space-y-1 min-w-[160px]">
+                                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    Month
+                                </label>
+                                <ThemedSelect
+                                    value={filterMonth}
+                                    onChange={setFilterMonth}
+                                    options={FULL_MONTH_NAMES.map((name, idx) => ({
+                                        value: String(idx),
+                                        label: name,
+                                    }))}
+                                />
+                            </div>
+                        )}
+
+                        {filterMode === "CUSTOM" && (
+                            <>
+                                <div className="space-y-1 min-w-[160px]">
+                                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        From Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={fromDate}
+                                        max={toDate || undefined}
+                                        onChange={(e) => setFromDate(e.target.value)}
+                                        className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                                    />
+                                </div>
+                                <div className="space-y-1 min-w-[160px]">
+                                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                        To Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={toDate}
+                                        min={fromDate || undefined}
+                                        onChange={(e) => setToDate(e.target.value)}
+                                        className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring"
+                                    />
+                                </div>
+                            </>
+                        )}
+
+                        <div className="flex items-center gap-2 ml-auto">
+                            {isFilterActive && (
+                                <Badge variant="secondary" className="text-xs font-medium py-1 px-2.5">
+                                    {filteredMetrics.rangeSummary} · {filteredMetrics.totalSessions.toLocaleString()} sessions
+                                </Badge>
+                            )}
+                            {filterMode !== "ALL" && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setFilterMode("ALL");
+                                        setFromDate("");
+                                        setToDate("");
+                                    }}
+                                    className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                                >
+                                    <RotateCcw className="size-3.5" />
+                                    Reset
+                                </button>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+
                 {/* Primary Stats Grid */}
                 <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {[
-                        { label: "Total students", value: totalStudents.toLocaleString(), trend: "+4.2%", trendColor: "text-green-600" },
-                        { label: "Total mentors", value: totalMentors.toLocaleString(), trend: "Stable", trendColor: "text-muted-foreground" },
-                        { label: "Total sessions", value: totalSessions.toLocaleString(), trend: "+12%", trendColor: "text-green-600" },
-                        { label: "Pending students", value: pendingSessions.toLocaleString(), trend: "-5%", trendColor: "text-orange-600" },
-                        { label: "Avg rating per mentor", value: avgRatingMentor, icon: true, trend: "Top Tier", trendColor: "text-muted-foreground" },
-                        { label: "Avg rating per student", value: avgRatingStudent, icon: true, trend: "+0.3", trendColor: "text-green-600" },
-                        { label: "Monthly sessions", value: monthlySessions.toLocaleString(), trend: "This Month", trendColor: "text-primary" },
-                        { label: "Attendance stats", value: `${attendanceStats.toFixed(1)}%`, progress: attendanceStats },
+                        { label: "Total students", value: totalStudents.toLocaleString() },
+                        { label: "Total mentors", value: totalMentors.toLocaleString() },
+                        { label: "Total sessions", value: filteredMetrics.totalSessions.toLocaleString() },
+                        { label: "Pending students", value: pendingSessions.toLocaleString() },
+                        { label: "Avg rating per mentor", value: avgRatingMentor, icon: true },
+                        { label: "Period sessions", value: filteredMetrics.periodCount.toLocaleString(), trend: filteredMetrics.periodLabel, trendColor: "text-primary" },
+                        { label: "High-stress cases", value: filteredMetrics.highStressCases.toLocaleString() },
+                        { label: "Attendance stats", value: `${filteredMetrics.attendanceRate.toFixed(1)}%`, progress: filteredMetrics.attendanceRate },
                     ].map((stat, idx) => (
                         <Card key={idx}>
                             <CardContent className="p-6 flex flex-col justify-between h-32">

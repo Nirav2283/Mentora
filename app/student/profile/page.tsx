@@ -10,7 +10,6 @@ import {
   GraduationCap,
   History,
   IdCard,
-  Info,
   KeyRound,
   Lock,
   Mail,
@@ -29,7 +28,6 @@ import { Button } from "@/app/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/app/components/ui/card";
@@ -202,7 +200,7 @@ export default async function StudentProfile() {
       {/* Page Header / Profile Summary Card */}
       <Card className="rounded-2xl border-border shadow-sm">
         <CardContent className="p-6 md:p-8">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+          <div className="flex flex-col sm:flex-row items-center gap-6">
             <ProfileAvatar
               name={sessionUser.Name}
               src={profilePhotoUrl}
@@ -238,14 +236,6 @@ export default async function StudentProfile() {
                   </Badge>
                 )}
               </div>
-
-              <div className="pt-1 flex items-center justify-center sm:justify-start gap-1.5 text-xs text-muted-foreground">
-                <Info className="size-3.5 shrink-0" />
-                <span>
-                  Profile photo, contact details, and academic records are
-                  read-only and managed by your College Admin.
-                </span>
-              </div>
             </div>
           </div>
         </CardContent>
@@ -262,9 +252,6 @@ export default async function StudentProfile() {
                 <User className="size-4 text-primary" />
                 Personal & Contact Details
               </CardTitle>
-              <CardDescription>
-                Read-only details registered with your institution.
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
               <FieldRow label="Full Name" value={sessionUser.Name} />
@@ -292,10 +279,6 @@ export default async function StudentProfile() {
                 <GraduationCap className="size-4 text-primary" />
                 Academic Information
               </CardTitle>
-              <CardDescription>
-                Contact your College Admin or Mentor if any detail needs
-                correction.
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
               <FieldRow
@@ -476,10 +459,6 @@ export default async function StudentProfile() {
                 <ShieldCheck className="size-4 text-primary" />
                 Account & Security
               </CardTitle>
-              <CardDescription>
-                Manage your sign-in password. All other profile updates are
-                handled by your College Admin.
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-6 space-y-4">
               <div>

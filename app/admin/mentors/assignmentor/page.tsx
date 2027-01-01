@@ -1078,28 +1078,40 @@ const MentorshipManagerInner = () => {
 
         {/* Edit Mentorship Dates Modal */}
         {editingMapping && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-            <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
-              <div className="flex items-center justify-between border-b border-border px-5 py-4">
-                <div>
-                  <h3 className="text-base font-bold text-foreground">
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => {
+              if (!savingEdit) setEditingMapping(null);
+            }}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border bg-background shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="flex items-start justify-between gap-4 border-b bg-card px-6 py-4 shrink-0">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-foreground">
                     Edit Mentorship Dates
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
+                  </h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     {editingMapping.studentName} · {editingMapping.mentorName}
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   disabled={savingEdit}
                   onClick={() => setEditingMapping(null)}
-                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  aria-label="Close"
                 >
                   <X className="size-4" />
-                </button>
+                </Button>
               </div>
 
-              <div className="space-y-4 p-5">
+              <div className="overflow-y-auto space-y-4 p-6 flex-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-foreground">
                     Start Date<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
@@ -1164,24 +1176,24 @@ const MentorshipManagerInner = () => {
                     className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
+              </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={savingEdit}
-                    onClick={() => setEditingMapping(null)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={savingEdit}
-                    onClick={handleSaveEditDates}
-                  >
-                    {savingEdit ? "Saving..." : "Save Changes"}
-                  </Button>
-                </div>
+              <div className="flex items-center justify-end gap-2 border-t bg-card px-6 py-4 shrink-0">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingEdit}
+                  onClick={() => setEditingMapping(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={handleSaveEditDates}
+                >
+                  {savingEdit ? "Saving..." : "Save Changes"}
+                </Button>
               </div>
             </div>
           </div>

@@ -170,7 +170,7 @@ export function NotifyParentWhatsAppButton({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="space-y-3 py-2">
+        <div className="space-y-3 px-6 py-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-muted-foreground">
               Message Language

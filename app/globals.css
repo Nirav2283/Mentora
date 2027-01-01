@@ -99,7 +99,7 @@
 body {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -107,8 +107,10 @@ body {
 /* ── App Heading Typography (excludes landing page) ── */
 body:not(:has(.mentora-landing)) h1,
 body:not(:has(.mentora-landing)) h2,
-body:not(:has(.mentora-landing)) h3 {
-  font-family: var(--font-heading), var(--font-sans), system-ui, sans-serif;
+body:not(:has(.mentora-landing)) h3,
+[role="alertdialog"] h2,
+[role="dialog"] h2 {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-weight: 600;
   letter-spacing: -0.02em;
 }

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
 import { getCollegeEntitlements } from '@/app/lib/planEntitlements';
+import { createSignedProfileImageUrl } from '@/app/lib/supabaseStorage';
 import { FeatureLockedNotice } from '@/app/components/LimitReachedModal';
 import {
   ActivityStatusIds,
@@ -48,6 +49,7 @@ const ReportsPage = async () => {
     presentSessions,
     mentorFeedbackAgg,
     college,
+    collegeLogoUrl,
     departments,
     allDeptSessions,
   ] = await Promise.all([
@@ -99,6 +101,9 @@ const ReportsPage = async () => {
       where: { CollegeID },
       select: { CollegeName: true },
     }),
+    entitlements.features.featCustomBranding
+      ? createSignedProfileImageUrl(user.college.LogoPath)
+      : Promise.resolve(null),
     prisma.departments.findMany({
       where: { CollegeID },
       orderBy: { DepartmentName: 'asc' },
@@ -188,9 +193,35 @@ const ReportsPage = async () => {
     { total: number; present: number; withStatus: number; highStress: number }
   >();
 
+  const deptSidById = new Map<number, string>();
+  for (const d of departments) {
+    deptSidById.set(d.DepartmentID, d.DepartmentSID);
+  }
+
+  const sessionRecords: Array<{
+    date: string | null;
+    attendance: 'P' | 'A' | null;
+    highStress: boolean;
+    deptSid: string | null;
+  }> = [];
+
   for (const s of allDeptSessions) {
     if (s.StressLevelID === StressLevelIds.HIGH) highStressCases++;
     if (s.AttendanceStatusID === AttendanceStatusIds.ABSENT) absentSessions++;
+
+    const deptId =
+      s.StudentMentor.Student.DepartmentID ?? s.StudentMentor.Mentor.DepartmentID;
+    sessionRecords.push({
+      date: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString().slice(0, 10) : null,
+      attendance:
+        s.AttendanceStatusID === AttendanceStatusIds.PRESENT
+          ? 'P'
+          : s.AttendanceStatusID === AttendanceStatusIds.ABSENT
+            ? 'A'
+            : null,
+      highStress: s.StressLevelID === StressLevelIds.HIGH,
+      deptSid: deptId ? deptSidById.get(deptId) ?? null : null,
+    });
 
     if (s.DateOfMentoring) {
       const dt = new Date(s.DateOfMentoring);
@@ -211,8 +242,6 @@ const ReportsPage = async () => {
       bucket.studentIds.add(s.StudentMentor.StudentID);
     }
 
-    const deptId =
-      s.StudentMentor.Student.DepartmentID ?? s.StudentMentor.Mentor.DepartmentID;
     if (!deptId) continue;
 
     const entry = deptSessionAgg.get(deptId) ?? {
@@ -284,6 +313,7 @@ const ReportsPage = async () => {
   return (
     <ReportsClient
       collegeName={college?.CollegeName || 'College'}
+      collegeLogoUrl={collegeLogoUrl}
       totalStudents={totalStudents}
       totalMentors={totalMentors}
       totalSessions={totalSessions}
@@ -291,13 +321,13 @@ const ReportsPage = async () => {
       presentSessions={presentSessions}
       absentSessions={absentSessions}
       avgRatingMentor={avgRatingMentor}
-      avgRatingStudent="4.2"
       monthlySessions={monthlySessions}
       attendanceStats={attendanceStats}
       highStressCases={highStressCases}
       departmentStats={departmentStats}
       availableYears={availableYears}
       yearlyMonthlyStats={yearlyMonthlyStats}
+      sessionRecords={sessionRecords}
       canPrintRecords={entitlements.features.featPrintRecords}
     />
   );

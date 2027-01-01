@@ -11,7 +11,7 @@ import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { SidebarBrandLogo } from "@/app/components/SidebarBrandLogo";
 import {
-  LayoutDashboard, Users, CalendarDays, User, LogOut, Menu, X,
+  LayoutDashboard, Users, CalendarDays, Megaphone, User, LogOut, Menu, X,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -62,6 +62,9 @@ function MentorLayoutContent({
           <NavItem icon={LayoutDashboard} label="Dashboard" href="/mentor/dashboard" onClick={closeMobileMenu} />
           <NavItem icon={Users} label="Assigned Students" href="/mentor/students" onClick={closeMobileMenu} />
           <NavItem icon={CalendarDays} label="Sessions" href="/mentor/sessions" onClick={closeMobileMenu} />
+          {entitlements.features.featEmailReminders && (
+            <NavItem icon={Megaphone} label="Announcements" href="/mentor/announcements" onClick={closeMobileMenu} />
+          )}
           <NavItem icon={User} label="Your Profile" href="/mentor/profile" onClick={closeMobileMenu} />
         </nav>
       </div>
