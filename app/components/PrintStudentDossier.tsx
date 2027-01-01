@@ -40,6 +40,7 @@ function formatDate(dateStr: string | null): string {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -110,8 +111,8 @@ export function PrintStudentDossierControls({
                 className="h-7 w-auto object-contain ml-auto mb-1"
               />
             )}
-            <p className="text-[10px] text-neutral-600">
-              Generated: {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+            <p className="text-[10px] text-neutral-600" suppressHydrationWarning>
+              Generated: {new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
             </p>
           </div>
         </div>

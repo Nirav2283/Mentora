@@ -11,11 +11,16 @@ import { ThemedSelect } from "@/app/components/ui/themed-select";
 export default function SendRemindersCard({
   upcomingCountTwoDays,
   upcomingCountSevenDays,
+  defaultDaysAhead = 2,
+  emailRemindersDisabled = false,
 }: {
   upcomingCountTwoDays: number;
   upcomingCountSevenDays: number;
+  defaultDaysAhead?: number;
+  emailRemindersDisabled?: boolean;
 }) {
-  const [daysAhead, setDaysAhead] = useState<number>(2);
+  const safeDefault = Math.min(Math.max(0, Math.floor(defaultDaysAhead)), 14);
+  const [daysAhead, setDaysAhead] = useState<number>(safeDefault);
   const [sending, setSending] = useState(false);
   const [lastResult, setLastResult] = useState<{
     matchedMeetings: number;
@@ -87,15 +92,24 @@ export default function SendRemindersCard({
               ariaLabel="Reminder window"
               value={String(daysAhead)}
               onChange={(val) => setDaysAhead(Number(val))}
-              disabled={sending}
+              disabled={sending || emailRemindersDisabled}
               triggerClassName="h-9 bg-background py-1.5 text-xs font-medium"
               options={[
                 { value: "0", label: "Today only" },
+                ...([0, 2, 7].includes(safeDefault)
+                  ? []
+                  : [{ value: String(safeDefault), label: `Next ${safeDefault} day${safeDefault === 1 ? "" : "s"} (default)` }]),
                 { value: "2", label: "Next 2 days (48h)" },
                 { value: "7", label: "Next 7 days" },
               ]}
             />
           </div>
+
+          {emailRemindersDisabled && (
+            <span className="text-amber-700 font-medium">
+              Disabled in Settings
+            </span>
+          )}
 
           {lastResult && (
             <span className="inline-flex items-center gap-1 text-foreground font-medium ml-1">
@@ -110,7 +124,7 @@ export default function SendRemindersCard({
           type="button"
           size="sm"
           onClick={handleSendReminders}
-          disabled={sending}
+          disabled={sending || emailRemindersDisabled}
           className="gap-2"
         >
           {sending ? (

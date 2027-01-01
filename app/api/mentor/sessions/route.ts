@@ -214,35 +214,47 @@ export async function POST(req: Request) {
     let alertResult = null;
     if (StressLevel === "HIGH" || AttendanceStatus === "ABSENT") {
       try {
-        const admins = await prisma.users.findMany({
-          where: {
-            CollegeID: assignment.CollegeID,
-            RoleID: RoleIds.ADMIN,
-            AccountStatusID: { not: AccountStatusIds.SUSPENDED },
-          },
-          select: { Email: true },
-        });
+        const collegeSettings = await prisma.collegeSettings
+          .findUnique({
+            where: { CollegeID: assignment.CollegeID },
+            select: { HighStressAlertEnabled: true },
+          })
+          .catch(() => null);
+        const highStressAlertsOn = collegeSettings?.HighStressAlertEnabled !== 0;
+        const shouldSendHighStress = StressLevel === "HIGH" && highStressAlertsOn;
+        const shouldSendAbsent = AttendanceStatus === "ABSENT";
 
-        const adminEmails = admins.map((a) => a.Email).filter(Boolean);
+        if (shouldSendHighStress || shouldSendAbsent) {
+          const admins = await prisma.users.findMany({
+            where: {
+              CollegeID: assignment.CollegeID,
+              RoleID: RoleIds.ADMIN,
+              AccountStatusID: { not: AccountStatusIds.SUSPENDED },
+            },
+            select: { Email: true },
+          });
 
-        alertResult = await sendHighStressOrAbsentAlert({
-          adminEmails,
-          collegeName: assignment.College?.CollegeName || "Your College",
-          studentName: assignment.Student.User.Name,
-          enrollmentNo: assignment.Student.EnrollmentNo,
-          department: assignment.Student.Department?.DepartmentName || null,
-          semester: assignment.Student.CurrentSem,
-          studentEmail: assignment.Student.User.Email,
-          mentorName: assignment.Mentor.User.Name,
-          mentorEmail: assignment.Mentor.User.Email,
-          dateOfMentoring: session.DateOfMentoring,
-          nextMentoringDate: session.NextMentoringDate,
-          attendanceStatus: AttendanceStatus,
-          stressLevel: StressLevel,
-          issuesDiscussed: session.IssuesDiscussed,
-          absentRemarks: session.AbsentRemarks,
-          staffOpinion: session.StaffOpinion,
-        });
+          const adminEmails = admins.map((a) => a.Email).filter(Boolean);
+
+          alertResult = await sendHighStressOrAbsentAlert({
+            adminEmails,
+            collegeName: assignment.College?.CollegeName || "Your College",
+            studentName: assignment.Student.User.Name,
+            enrollmentNo: assignment.Student.EnrollmentNo,
+            department: assignment.Student.Department?.DepartmentName || null,
+            semester: assignment.Student.CurrentSem,
+            studentEmail: assignment.Student.User.Email,
+            mentorName: assignment.Mentor.User.Name,
+            mentorEmail: assignment.Mentor.User.Email,
+            dateOfMentoring: session.DateOfMentoring,
+            nextMentoringDate: session.NextMentoringDate,
+            attendanceStatus: AttendanceStatus,
+            stressLevel: shouldSendHighStress ? StressLevel : null,
+            issuesDiscussed: session.IssuesDiscussed,
+            absentRemarks: session.AbsentRemarks,
+            staffOpinion: session.StaffOpinion,
+          });
+        }
       } catch (alertErr) {
         console.error("Failed sending high stress / absent alert:", alertErr);
       }

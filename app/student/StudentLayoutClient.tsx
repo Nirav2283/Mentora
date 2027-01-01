@@ -11,12 +11,14 @@ import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { SidebarBrandLogo } from "@/app/components/SidebarBrandLogo";
 import {
-  LayoutDashboard, History, User, LogOut, Menu, X, Mic,
+  LayoutDashboard, History, User, LogOut, Menu, X, Mic, Megaphone,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
   const pathname = usePathname();
-  const isActive = pathname === href;
+  const isActive =
+    pathname === href ||
+    (href !== "/student/dashboard" && pathname.startsWith(`${href}/`));
 
   return (
     <Link href={href} prefetch={true} onClick={onClick} className="block w-full">
@@ -63,6 +65,7 @@ function StudentLayoutContent({
             <NavItem icon={Mic} label="Pre-Mentoring Voice" href="/student/pre-mentoring" onClick={closeMobileMenu} />
           )}
           <NavItem icon={History} label="Mentoring History" href="/student/mentoringhistory" onClick={closeMobileMenu} />
+          <NavItem icon={Megaphone} label="Announcements" href="/student/announcements" onClick={closeMobileMenu} />
           <NavItem icon={User} label="Your Profile" href="/student/profile" onClick={closeMobileMenu} />
         </nav>
       </div>
@@ -90,15 +93,15 @@ function StudentLayoutContent({
   );
 
   return (
-    <div className="font-sans bg-background text-foreground overflow-hidden h-screen flex">
+    <div className="print-shell font-sans bg-background text-foreground overflow-hidden h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-72 flex-col justify-between border-r border-border bg-card p-6 z-20">
+      <aside className="print:hidden hidden md:flex w-72 flex-col justify-between border-r border-border bg-card p-6 z-20">
         {sidebarContent}
       </aside>
 
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="print:hidden fixed inset-0 z-50 md:hidden">
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
             onClick={closeMobileMenu}
@@ -118,8 +121,8 @@ function StudentLayoutContent({
       )}
 
       {/* The Dynamic Content Area */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
-        <header className="flex items-center justify-between border-b border-border bg-card px-6 py-4 sticky top-0 z-10">
+      <main className="print-main flex-1 flex flex-col h-full overflow-hidden relative">
+        <header className="print:hidden flex items-center justify-between border-b border-border bg-card px-6 py-4 sticky top-0 z-10">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -136,7 +139,7 @@ function StudentLayoutContent({
             {user && (
               <div className="flex items-center gap-3">
                 <div className="text-right hidden sm:block">
-                  <p className="text-sm font-bold text-foreground">{user.name} ({user.role})</p>
+                  <p className="text-sm font-bold text-foreground">{user.name}</p>
                   <p className="text-xs text-muted-foreground">{user.email}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">{user.collegeName}</p>
                 </div>
@@ -150,7 +153,7 @@ function StudentLayoutContent({
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 md:p-8">
+        <div className="print-scroll flex-1 overflow-y-auto p-4 md:p-8">
           <div className="max-w-[1400px] mx-auto">{children}</div>
         </div>
       </main>

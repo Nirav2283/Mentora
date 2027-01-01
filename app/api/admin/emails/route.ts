@@ -62,17 +62,6 @@ export async function GET() {
     }
 
     const collegeId = sessionUser.CollegeID;
-    const rl = await checkDistributedRateLimit(
-      `admin-email-send:${sessionUser.UserID}`,
-      10,
-      15 * 60 * 1000
-    );
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { error: "Too many email campaigns sent recently. Please wait a few minutes." },
-        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
-      );
-    }
     const featureCheck = await checkFeatureAccess(
       collegeId,
       "featEmailReminders",
@@ -180,10 +169,28 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: featureCheck.message }, { status: 403 });
     }
     const collegeName = sessionUser.college?.CollegeName || "College";
+    const collegeSettings = await prisma.collegeSettings
+      .findUnique({
+        where: { CollegeID: collegeId },
+        select: {
+          ReplyToEmail: true,
+          EmailSignature: true,
+        },
+      })
+      .catch(() => null);
     const origin =
       process.env.WEB_URL?.replace(/\/+$/, "") ||
       request.nextUrl.origin.replace(/\/+$/, "");
-    const supportEmail = sessionUser.Email || process.env.EMAIL_USER || "support@mentora.app";
+    const configuredReplyTo = collegeSettings?.ReplyToEmail?.trim() || "";
+    const replyToEmail = configuredReplyTo && z.string().email().safeParse(configuredReplyTo).success
+      ? configuredReplyTo
+      : sessionUser.Email || undefined;
+    const supportEmail =
+      replyToEmail || process.env.EMAIL_USER || "support@mentora.app";
+    const rawSignature = collegeSettings?.EmailSignature?.trim() || "";
+    const signatureHtml = rawSignature
+      ? `<div style="margin-top:20px;padding-top:12px;border-top:1px solid #e5e7eb;font-size:13px;color:#4b5563;white-space:pre-line;">${escapeEmailHtml(rawSignature)}</div>`
+      : "";
 
     type RecipientTarget = {
       email: string;
@@ -305,13 +312,16 @@ export async function POST(request: NextRequest) {
           supportEmail,
           website: origin,
         })
-      );
+      ) + signatureHtml;
 
       try {
         await sendGenericSuperAdminMail({
           to: target.email,
           subject: finalSubject,
           bodyHtml: finalBodyHtml,
+          fromName: `${collegeName} via Mentora`,
+          replyTo: replyToEmail,
+          footerNote: `Sent by ${collegeName} Admin via Mentora. Replies go directly to ${supportEmail}.`,
         });
 
         await prisma.notificationOutbox.create({
@@ -327,7 +337,9 @@ export async function POST(request: NextRequest) {
               department: target.department,
               collegeName,
               subject: finalSubject,
+              bodyHtml: finalBodyHtml.slice(0, 25000),
               sentBy: sessionUser.Name,
+              replyTo: replyToEmail || null,
             },
             Status: "SENT",
             SentAt: new Date(),
@@ -351,7 +363,9 @@ export async function POST(request: NextRequest) {
               department: target.department,
               collegeName,
               subject: finalSubject,
+              bodyHtml: finalBodyHtml.slice(0, 25000),
               sentBy: sessionUser.Name,
+              replyTo: replyToEmail || null,
             },
             Status: "FAILED",
             LastError: message,

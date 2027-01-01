@@ -45,6 +45,7 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
     );
   }
 
+  let defaultDaysFromSettings = 2;
   if (auth.collegeId !== null) {
     const featureCheck = await checkFeatureAccess(
       auth.collegeId,
@@ -56,6 +57,28 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
         { success: false, message: featureCheck.message },
         { status: 403 }
       );
+    }
+
+    const collegeSettings = await prisma.collegeSettings
+      .findUnique({
+        where: { CollegeID: auth.collegeId },
+        select: { EmailRemindersEnabled: true, ReminderLeadDays: true },
+      })
+      .catch(() => null);
+
+    if (collegeSettings?.EmailRemindersEnabled === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Email reminders are currently disabled in Admin Settings.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (typeof collegeSettings?.ReminderLeadDays === "number") {
+      defaultDaysFromSettings = collegeSettings.ReminderLeadDays;
     }
   }
 
@@ -69,7 +92,11 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
     );
   }
 
-  const daysAhead = clampDays(rawDaysAhead);
+  const daysAhead = clampDays(
+    rawDaysAhead === undefined || rawDaysAhead === null || rawDaysAhead === ""
+      ? defaultDaysFromSettings
+      : rawDaysAhead
+  );
   const now = new Date();
   const windowStart = new Date(now);
   windowStart.setHours(0, 0, 0, 0);
@@ -202,10 +229,10 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  return handleReminders(req, searchParams.get("daysAhead") ?? 2);
+  return handleReminders(req, searchParams.get("daysAhead"));
 }
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  return handleReminders(req, body?.daysAhead ?? 2);
+  return handleReminders(req, body?.daysAhead);
 }

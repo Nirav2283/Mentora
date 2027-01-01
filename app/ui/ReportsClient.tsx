@@ -25,6 +25,7 @@ import {
     PrintDepartmentAuditButton,
     type DepartmentAuditRow,
 } from "@/app/components/PrintDepartmentAudit";
+import { PrintNaacReport } from "@/app/components/PrintNaacReport";
 
 export interface MonthlyStatPoint {
     monthIndex: number;
@@ -41,12 +42,18 @@ export interface CompactSessionRecord {
     date: string | null;
     attendance: "P" | "A" | null;
     highStress: boolean;
+    parentPresent?: boolean;
     deptSid: string | null;
 }
 
 interface ReportsClientProps {
     collegeName: string;
     collegeLogoUrl?: string | null;
+    academicYear?: string;
+    attendanceThresholdPct?: number;
+    belowThresholdStudents?: number;
+    parentMeetings?: number;
+    highStressFollowedUp?: number;
     totalStudents: number;
     totalMentors: number;
     totalSessions: number;
@@ -57,7 +64,7 @@ interface ReportsClientProps {
     monthlySessions: number;
     attendanceStats: number;
     highStressCases: number;
-    departmentStats: DepartmentAuditRow[];
+    departmentStats: Array<DepartmentAuditRow & { parentMeetings?: number }>;
     availableYears: number[];
     yearlyMonthlyStats: Record<number, MonthlyStatPoint[]>;
     sessionRecords?: CompactSessionRecord[];
@@ -210,6 +217,11 @@ function CustomMonthlyBarTooltip({
 const ReportsClient: React.FC<ReportsClientProps> = ({
     collegeName,
     collegeLogoUrl,
+    academicYear = `${new Date().getFullYear()}-${String((new Date().getFullYear() + 1) % 100).padStart(2, "0")}`,
+    attendanceThresholdPct = 75,
+    belowThresholdStudents = 0,
+    parentMeetings = 0,
+    highStressFollowedUp = 0,
     totalStudents,
     totalMentors,
     totalSessions,
@@ -227,6 +239,12 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
     canPrintRecords = true,
 }) => {
     const defaultYear = availableYears[0] ?? new Date().getFullYear();
+
+    const [printMode, setPrintMode] = useState<"AUDIT" | "NAAC">("AUDIT");
+    const triggerPrint = (mode: "AUDIT" | "NAAC") => {
+        setPrintMode(mode);
+        setTimeout(() => window.print(), 60);
+    };
 
     const [filterMode, setFilterMode] = useState<"ALL" | "YEAR" | "MONTH" | "CUSTOM">("ALL");
     const [filterYear, setFilterYear] = useState<string>(String(defaultYear));
@@ -313,11 +331,15 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                 presentSessions,
                 absentSessions,
                 highStressCases,
+                parentMeetings,
                 attendanceRate: attendanceStats,
                 periodCount: monthlySessions,
                 periodLabel: "This Month",
                 rangeSummary: "All Time",
-                departments: departmentStats,
+                departments: departmentStats.map((d) => ({
+                    ...d,
+                    parentMeetings: d.parentMeetings ?? 0,
+                })),
             };
         }
 
@@ -342,7 +364,8 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
         let absent = 0;
         let withStatus = 0;
         let highStress = 0;
-        const deptAgg = new Map<string, { total: number; present: number; withStatus: number; highStress: number }>();
+        let filteredParentMeetings = 0;
+        const deptAgg = new Map<string, { total: number; present: number; withStatus: number; highStress: number; parentMeetings: number }>();
 
         for (const r of matched) {
             if (r.attendance === "P") {
@@ -353,24 +376,27 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                 withStatus++;
             }
             if (r.highStress) highStress++;
+            if (r.parentPresent) filteredParentMeetings++;
             if (r.deptSid) {
-                const cur = deptAgg.get(r.deptSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0 };
+                const cur = deptAgg.get(r.deptSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0, parentMeetings: 0 };
                 cur.total++;
                 if (r.attendance) {
                     cur.withStatus++;
                     if (r.attendance === "P") cur.present++;
                 }
                 if (r.highStress) cur.highStress++;
+                if (r.parentPresent) cur.parentMeetings++;
                 deptAgg.set(r.deptSid, cur);
             }
         }
 
         const departments = departmentStats.map((d) => {
-            const agg = deptAgg.get(d.departmentSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0 };
+            const agg = deptAgg.get(d.departmentSid) ?? { total: 0, present: 0, withStatus: 0, highStress: 0, parentMeetings: 0 };
             return {
                 ...d,
                 totalSessions: agg.total,
                 highStressCases: agg.highStress,
+                parentMeetings: agg.parentMeetings,
                 attendanceRate: agg.withStatus > 0 ? (agg.present / agg.withStatus) * 100 : 0,
             };
         });
@@ -394,6 +420,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
             presentSessions: present,
             absentSessions: absent,
             highStressCases: highStress,
+            parentMeetings: filteredParentMeetings,
             attendanceRate: withStatus > 0 ? (present / withStatus) * 100 : 0,
             periodCount: matched.length,
             periodLabel,
@@ -412,6 +439,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
         presentSessions,
         absentSessions,
         highStressCases,
+        parentMeetings,
         attendanceStats,
         monthlySessions,
         departmentStats,
@@ -455,18 +483,43 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                         </p>
                     </div>
                     {canPrintRecords && (
-                        <PrintDepartmentAuditButton
-                            collegeName={collegeName}
-                            collegeLogoUrl={collegeLogoUrl}
-                            overall={{
-                                totalStudents,
-                                totalMentors,
-                                totalSessions: filteredMetrics.totalSessions,
-                                attendanceRate: filteredMetrics.attendanceRate,
-                                highStressCases: filteredMetrics.highStressCases,
-                            }}
-                            departments={filteredMetrics.departments}
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                            <PrintDepartmentAuditButton
+                                collegeName={collegeName}
+                                collegeLogoUrl={collegeLogoUrl}
+                                overall={{
+                                    totalStudents,
+                                    totalMentors,
+                                    totalSessions: filteredMetrics.totalSessions,
+                                    attendanceRate: filteredMetrics.attendanceRate,
+                                    highStressCases: filteredMetrics.highStressCases,
+                                }}
+                                departments={filteredMetrics.departments}
+                                isActivePrint={printMode === "AUDIT"}
+                                onPrint={() => triggerPrint("AUDIT")}
+                            />
+                            <PrintNaacReport
+                                collegeName={collegeName}
+                                collegeLogoUrl={collegeLogoUrl}
+                                academicYear={academicYear}
+                                attendanceThresholdPct={attendanceThresholdPct}
+                                overall={{
+                                    totalStudents,
+                                    totalMentors,
+                                    totalSessions: filteredMetrics.totalSessions,
+                                    attendanceRate: filteredMetrics.attendanceRate,
+                                    parentMeetings: filteredMetrics.parentMeetings,
+                                    highStressCases: filteredMetrics.highStressCases,
+                                    highStressFollowedUp: isFilterActive
+                                        ? Math.min(highStressFollowedUp, filteredMetrics.highStressCases)
+                                        : highStressFollowedUp,
+                                    belowThresholdStudents,
+                                }}
+                                departments={filteredMetrics.departments}
+                                isActivePrint={printMode === "NAAC"}
+                                onPrint={() => triggerPrint("NAAC")}
+                            />
+                        </div>
                     )}
                 </div>
 
@@ -560,7 +613,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                         <div className="flex items-center gap-2 ml-auto">
                             {isFilterActive && (
                                 <Badge variant="secondary" className="text-xs font-medium py-1 px-2.5">
-                                    {filteredMetrics.rangeSummary} · {filteredMetrics.totalSessions.toLocaleString()} sessions
+                                    {filteredMetrics.rangeSummary} · {filteredMetrics.totalSessions.toLocaleString("en-IN")} sessions
                                 </Badge>
                             )}
                             {filterMode !== "ALL" && (
@@ -584,13 +637,13 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                 {/* Primary Stats Grid */}
                 <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {[
-                        { label: "Total students", value: totalStudents.toLocaleString() },
-                        { label: "Total mentors", value: totalMentors.toLocaleString() },
-                        { label: "Total sessions", value: filteredMetrics.totalSessions.toLocaleString() },
-                        { label: "Pending students", value: pendingSessions.toLocaleString() },
+                        { label: "Total students", value: totalStudents.toLocaleString("en-IN") },
+                        { label: "Total mentors", value: totalMentors.toLocaleString("en-IN") },
+                        { label: "Total sessions", value: filteredMetrics.totalSessions.toLocaleString("en-IN") },
+                        { label: "Pending students", value: pendingSessions.toLocaleString("en-IN") },
                         { label: "Avg rating per mentor", value: avgRatingMentor, icon: true },
-                        { label: "Period sessions", value: filteredMetrics.periodCount.toLocaleString(), trend: filteredMetrics.periodLabel, trendColor: "text-primary" },
-                        { label: "High-stress cases", value: filteredMetrics.highStressCases.toLocaleString() },
+                        { label: "Period sessions", value: filteredMetrics.periodCount.toLocaleString("en-IN"), trend: filteredMetrics.periodLabel, trendColor: "text-primary" },
+                        { label: "High-stress cases", value: filteredMetrics.highStressCases.toLocaleString("en-IN") },
                         { label: "Attendance stats", value: `${filteredMetrics.attendanceRate.toFixed(1)}%`, progress: filteredMetrics.attendanceRate },
                     ].map((stat, idx) => (
                         <Card key={idx}>

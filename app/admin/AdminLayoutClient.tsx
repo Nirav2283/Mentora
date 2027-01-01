@@ -16,8 +16,9 @@ import { Button } from "@/app/components/ui/button";
 import { Separator } from "@/app/components/ui/separator";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { SidebarBrandLogo } from "@/app/components/SidebarBrandLogo";
+import { AdminQuickSearch } from "@/app/admin/components/AdminQuickSearch";
 import {
-  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap, Building2, Landmark, CreditCard, Mail, History,
+  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap, Building2, Landmark, CreditCard, Mail, History, AlertTriangle, ScrollText,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -69,6 +70,7 @@ function AdminLayoutContent({
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1">
           <NavItem icon={LayoutDashboard} label="Dashboard" href="/admin/dashboard" onClick={closeMobileMenu} />
+          <NavItem icon={AlertTriangle} label="At-Risk Watchlist" href="/admin/at-risk" onClick={closeMobileMenu} />
           <NavItem icon={Landmark} label="Institutes & Programs" href="/admin/institutes" onClick={closeMobileMenu} />
           <NavItem icon={Building2} label="Departments" href="/admin/departments" onClick={closeMobileMenu} />
 
@@ -106,6 +108,7 @@ function AdminLayoutContent({
           {features.featReportsAnalytics && (
             <NavItem icon={BarChart3} label="Reporting & Stats" href="/admin/reports" onClick={closeMobileMenu} />
           )}
+          <NavItem icon={ScrollText} label="Activity Log" href="/admin/activity-log" onClick={closeMobileMenu} />
           <NavItem icon={CreditCard} label="Plan & Billing" href="/admin/subscription" onClick={closeMobileMenu} />
           <NavItem icon={Settings} label="Settings" href="/admin/settings" onClick={closeMobileMenu} />
         </nav>
@@ -180,7 +183,8 @@ function AdminLayoutContent({
               Admin Console
             </h2>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <AdminQuickSearch entitlements={entitlements} />
             {user && (
               <div className="flex items-center gap-3">
                 <div className="text-right hidden sm:block">

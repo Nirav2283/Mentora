@@ -111,7 +111,7 @@ export const AI_FEATURE_OPTIONS = [
     key: "aiFeedbackPolish",
     dbKey: "AiFeedbackPolish",
     label: "Constructive Feedback Polish",
-    description: "AI-assisted refinement for mentor remarks & action plans",
+    description: "AI-assisted constructive refinement for mentor & student feedback",
   },
   {
     key: "aiWhatsappUpdates",

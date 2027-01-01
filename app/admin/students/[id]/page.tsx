@@ -1,18 +1,14 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
-import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
-import Link from "next/link";
-import { Brain, CheckCircle, UserCheck, AlertCircle, Edit, ClipboardList } from "lucide-react";
-import { EmptyState } from "@/app/components/EmptyState";
-import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
-import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
-import { Badge } from "@/app/components/ui/badge";
-import { ProfileAvatar } from "@/app/components/ProfileAvatar";
-import { Button } from "@/app/components/ui/button";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 import {
+  StudentDetailView,
+  type StudentDetailSession,
+} from "@/app/components/StudentDetailView";
+import {
+  AccountStatusCodeById,
   ActivityStatusIds,
   AttendanceStatusCodeById,
   LearnerTypeCodeById,
@@ -21,7 +17,9 @@ import {
   isValidSID,
 } from "@/app/lib/schemaCodes";
 
-export default async function StudentProfile({
+export const dynamic = "force-dynamic";
+
+export default async function AdminStudentProfilePage({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -33,18 +31,58 @@ export default async function StudentProfile({
   const studentSid = rawSid?.trim();
   if (!isValidSID(studentSid, SchemaCodes.Student)) notFound();
 
-  const [entitlements, student] = await Promise.all([
+  const now = new Date();
+
+  const [entitlements, collegeSettings, student] = await Promise.all([
     getCollegeEntitlements(user.CollegeID),
+    prisma.collegeSettings
+      .findUnique({
+        where: { CollegeID: user.CollegeID },
+        select: { AttendanceThresholdPct: true },
+      })
+      .catch(() => null),
     prisma.students.findFirst({
       where: { StudentSID: studentSid, CollegeID: user.CollegeID },
       include: {
         College: { select: { CollegeName: true } },
-        Department: { select: { DepartmentName: true } },
-        User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
+        Department: {
+          select: {
+            DepartmentName: true,
+            Institute: {
+              select: {
+                InstituteCode: true,
+                InstituteName: true,
+                DegreeName: true,
+              },
+            },
+          },
+        },
+        User: {
+          select: {
+            Name: true,
+            Email: true,
+            MobileNo: true,
+            AccountStatusID: true,
+            ProfileImagePath: true,
+          },
+        },
         StudentMentors: {
           where: { CollegeID: user.CollegeID },
-          orderBy: { CreatedAt: "desc" },
-          include: { MentoringSessions: { orderBy: { DateOfMentoring: "desc" } } },
+          orderBy: { FromDate: "desc" },
+          include: {
+            Mentor: {
+              select: {
+                MentorSID: true,
+                Education: true,
+                Feedback: true,
+                Department: { select: { DepartmentName: true } },
+                User: { select: { Name: true, ProfileImagePath: true } },
+              },
+            },
+            MentoringSessions: {
+              orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
+            },
+          },
         },
       },
     }),
@@ -52,296 +90,114 @@ export default async function StudentProfile({
 
   if (!student) notFound();
 
-  const [studentPhotoUrl, collegeLogoUrl] = await Promise.all([
-    createSignedProfileImageUrl(student.User?.ProfileImagePath),
-    entitlements.features.featCustomBranding
-      ? createSignedProfileImageUrl(user.college.LogoPath)
-      : Promise.resolve(null),
+  const activePairing = student.StudentMentors.find(
+    (sm) => !sm.ToDate || sm.ToDate > now
+  );
+  const displayPairing = activePairing ?? student.StudentMentors[0] ?? null;
+
+  const signedUrls = await createSignedProfileImageUrls([
+    student.User.ProfileImagePath,
+    displayPairing?.Mentor.User.ProfileImagePath ?? null,
+    entitlements.features.featCustomBranding ? user.college.LogoPath : null,
   ]);
 
-  const rawSessions = student?.StudentMentors?.flatMap((sm) => sm.MentoringSessions) ?? [];
-  const sessions = rawSessions.map((s) => ({
-    ...s,
-    StressLevel: s.StressLevelID != null ? StressLevelCodeById[s.StressLevelID] ?? null : null,
-    LearnerType: s.LearnerTypeID != null ? LearnerTypeCodeById[s.LearnerTypeID] ?? null : null,
-    AttendanceStatus:
-      s.AttendanceStatusID != null ? AttendanceStatusCodeById[s.AttendanceStatusID] ?? null : null,
-    IsParentPresent: s.IsParentPresent === 1 ? true : s.IsParentPresent === 0 ? false : null,
-  }));
-  sessions.sort((a, b) => {
-    const dateA = a.DateOfMentoring ? new Date(a.DateOfMentoring).getTime() : 0;
-    const dateB = b.DateOfMentoring ? new Date(b.DateOfMentoring).getTime() : 0;
-    return dateB - dateA;
+  const studentPhotoUrl = student.User.ProfileImagePath
+    ? signedUrls[student.User.ProfileImagePath] ?? null
+    : null;
+  const mentorPhotoUrl = displayPairing?.Mentor.User.ProfileImagePath
+    ? signedUrls[displayPairing.Mentor.User.ProfileImagePath] ?? null
+    : null;
+  const collegeLogoUrl =
+    entitlements.features.featCustomBranding && user.college.LogoPath
+      ? signedUrls[user.college.LogoPath] ?? null
+      : null;
+
+  const sessions: StudentDetailSession[] = student.StudentMentors.flatMap((sm) =>
+    sm.MentoringSessions.map((s) => ({
+      id: s.StudentMentoringID,
+      sid: s.StudentMentoringSID,
+      dateOfMentoring: s.DateOfMentoring,
+      nextMentoringDate: s.NextMentoringDate,
+      agenda: s.MentoringMeetingAgenda ?? null,
+      issuesDiscussed: s.IssuesDiscussed ?? null,
+      description: s.Description ?? null,
+      absentRemarks: s.AbsentRemarks ?? null,
+      attendanceStatus:
+        s.AttendanceStatusID != null
+          ? (AttendanceStatusCodeById[s.AttendanceStatusID] as "PRESENT" | "ABSENT") ?? null
+          : null,
+      learnerType:
+        s.LearnerTypeID != null ? LearnerTypeCodeById[s.LearnerTypeID] ?? null : null,
+      stressLevel:
+        s.StressLevelID != null
+          ? (StressLevelCodeById[s.StressLevelID] as "LOW" | "MEDIUM" | "HIGH") ?? null
+          : null,
+      isParentPresent:
+        s.IsParentPresent === 1 ? true : s.IsParentPresent === 0 ? false : null,
+      parentName: s.ParentName ?? null,
+      parentsOpinion: s.ParentsOpinion ?? null,
+      staffOpinion: s.StaffOpinion ?? null,
+      studentsOpinion: s.StudentsOpinion ?? null,
+      mentorName: sm.Mentor.User.Name,
+    }))
+  ).sort((a, b) => {
+    const aTime = a.dateOfMentoring ? new Date(a.dateOfMentoring).getTime() : 0;
+    const bTime = b.dateOfMentoring ? new Date(b.dateOfMentoring).getTime() : 0;
+    return bTime - aTime;
   });
 
-  const latestStudentMentor = student?.StudentMentors?.[0];
-  const mentorId = latestStudentMentor?.MentorID;
-  let mentor = null;
-  if (mentorId) {
-    mentor = await prisma.mentors.findFirst({
-      where: { MentorID: mentorId, CollegeID: user.CollegeID },
-      include: { User: { select: { Name: true } } },
-    });
-  }
-
-  const getInitials = (name = "") => {
-    const words = name.trim().split(/\s+/);
-    if (words.length === 1) return words[0].substring(0, 2).toUpperCase();
-    return words[0][0].toUpperCase() + words[words.length - 1][0].toUpperCase();
-  };
-
-  const stress = sessions[0]?.StressLevel?.toLowerCase() as 'low' | 'medium' | 'high' | undefined;
-  const stressBar = {
-    low: { width: "w-[30%]", color: "bg-green-500" },
-    medium: { width: "w-[65%]", color: "bg-yellow-500" },
-    high: { width: "w-[90%]", color: "bg-red-500" },
-  }[stress || 'low'] || { width: "w-[0%]", color: "bg-muted-foreground/30" };
-
-  const stressColor = {
-    low: "bg-green-100 text-green-700",
-    medium: "bg-yellow-100 text-yellow-700",
-    high: "bg-red-100 text-red-700",
-  }[stress || 'low'] || "bg-muted text-muted-foreground";
-
-  let attendancePercentage = 0;
-  let totalsession = sessions.length;
-  if (sessions.length > 0) {
-    const presentCount = sessions.filter((s: any) => s.AttendanceStatus === "PRESENT").length;
-    attendancePercentage = Math.round((presentCount / totalsession) * 100);
-  }
-
-  const printableSessions = sessions.map((s: any) => ({
-    StudentMentoringSID: s.StudentMentoringSID,
-    DateOfMentoring: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString() : null,
-    NextMentoringDate: s.NextMentoringDate ? new Date(s.NextMentoringDate).toISOString() : null,
-    MentoringMeetingAgenda: s.MentoringMeetingAgenda ?? null,
-    IssuesDiscussed: s.IssuesDiscussed ?? null,
-    AttendanceStatus: s.AttendanceStatus ?? null,
-    IsParentPresent: s.IsParentPresent ?? null,
-    StressLevel: s.StressLevel ?? null,
-    StaffOpinion: s.StaffOpinion ?? null,
-  }));
+  const thresholdPct =
+    typeof collegeSettings?.AttendanceThresholdPct === "number" &&
+    collegeSettings.AttendanceThresholdPct >= 1 &&
+    collegeSettings.AttendanceThresholdPct <= 100
+      ? collegeSettings.AttendanceThresholdPct
+      : 75;
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {entitlements.features.featPrintRecords && (
-        <div className="flex justify-end">
-          <PrintStudentDossierControls
-            collegeName={student.College?.CollegeName || "College"}
-            collegeLogoUrl={collegeLogoUrl}
-            student={{
-              StudentName: student.User.Name,
-              EnrollmentNo: student.EnrollmentNo,
-              DepartmentName: student.Department?.DepartmentName || "Unassigned",
-              CurrentSem: student.CurrentSem,
-              MobileNo: student.User.MobileNo,
-              EmailAddress: student.User.Email,
-              MentorName: mentor?.User?.Name ?? null,
-            }}
-            attendancePercentage={attendancePercentage}
-            sessions={printableSessions}
-          />
-        </div>
-      )}
-
-      {/* Profile Section */}
-      <div className="print:hidden space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2 min-w-0">
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between mb-6">
-              <div className="flex items-center gap-5">
-                <ProfileAvatar
-                  name={student.User.Name}
-                  src={studentPhotoUrl}
-                  size="xl"
-                  className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl"
-                />
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                      {student.User.Name}
-                    </h2>
-                    <Link href={`/admin/students/${student.StudentSID}/edit`}>
-                      <Button variant="ghost" size="icon" className="size-8">
-                        <Edit className="size-4" />
-                      </Button>
-                    </Link>
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="secondary">
-                      {sessions[0]?.LearnerType || "N/A"}
-                    </Badge>
-                    <Badge variant="outline">Semester: {student.CurrentSem}</Badge>
-                  </div>
-                  <p className="text-muted-foreground text-sm mt-2">
-                    Department: {student.Department?.DepartmentName || "Unassigned"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 py-6 border-y border-border">
-              {[
-                { label: "Enrollment No", value: student.EnrollmentNo },
-                { label: "Mobile Number", value: student.User.MobileNo },
-                { label: "Parent Mobile", value: student.ParentMobileNo || "—" },
-                { label: "Current Sem", value: student.CurrentSem },
-                { label: "Department", value: student.Department?.DepartmentName || "Unassigned" },
-                { label: "Email Address", value: student.User.Email, wide: true },
-              ].map((item) => (
-                <div
-                  key={item.label}
-                  className={`min-w-0 ${item.wide ? "sm:col-span-2" : ""}`}
-                >
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{item.label}</p>
-                  <p className="font-medium text-foreground break-words [overflow-wrap:anywhere]">{item.value}</p>
-                </div>
-              ))}
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Status</p>
-                <div className="flex items-center gap-1.5">
-                  <span className={`w-2 h-2 rounded-full ${student.ActivityStatusID === ActivityStatusIds.ACTIVE ? "bg-green-500" : "bg-red-500"}`} />
-                  <span className="font-medium text-foreground">{student.ActivityStatusID === ActivityStatusIds.ACTIVE ? "Active" : "Not Active"}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Description</p>
-              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                {student?.Description || "No description provided"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="flex flex-col min-w-0">
-          <CardContent className="p-6 flex-1">
-            <h3 className="font-semibold mb-6 flex items-center gap-2 text-foreground text-lg">
-              <Brain className="size-5 text-muted-foreground" /> Behavioral Insights
-            </h3>
-            <div className="space-y-6 flex-1">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm text-muted-foreground font-medium">Stress Level</label>
-                  <span className={`px-2 py-0.5 text-xs font-bold rounded ${stressColor}`}>
-                    {stress ? stress.toUpperCase() : "N/A"}
-                  </span>
-                </div>
-                <div className="w-full bg-muted h-2 rounded-full overflow-hidden">
-                  <div className={`h-full transition-all duration-300 ${stressBar.width} ${stressBar.color}`} />
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground font-medium mb-2">Learner Classification</p>
-                <Badge variant="secondary">
-                  {sessions[0]?.LearnerType || "Not Evaluated"}
-                </Badge>
-              </div>
-              <div className="p-4 bg-muted rounded-lg border border-border mt-auto">
-                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Staff Opinion Summary</p>
-                <p className="text-xs italic text-muted-foreground leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-                  &quot;{sessions[0]?.StaffOpinion || "No opinion recorded"}&quot;
-                </p>
-                <div className="mt-4">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {mentor?.User?.Name ?? "Not assigned"}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Stats Bar */}
-      <Card>
-        <CardContent className="p-6 grid grid-cols-2 md:grid-cols-4 gap-4 items-center text-center">
-          <div className="space-y-1">
-            <p className="text-3xl font-extrabold text-primary">{totalsession}</p>
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Total Sessions</p>
-          </div>
-          <div className="space-y-1 border-l border-border">
-            <p className="text-3xl font-extrabold text-foreground">{attendancePercentage}%</p>
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Avg. Attendance</p>
-          </div>
-          <div className="space-y-1 border-l border-border">
-            <p className="text-3xl font-extrabold text-foreground">{mentor?.Feedback ? mentor.Feedback.toFixed(1) : "N/A"}</p>
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Staff Rating</p>
-          </div>
-          <div className="space-y-1 border-l border-border">
-            <div className={`flex items-center justify-center gap-1 ${attendancePercentage >= 75 ? "text-green-600" : "text-amber-500"}`}>
-              {attendancePercentage >= 75 ? <CheckCircle className="size-6" /> : <AlertCircle className="size-6" />}
-              <p className="text-xl font-extrabold text-foreground uppercase">
-                {attendancePercentage >= 75 ? "On Track" : "Action Req."}
-              </p>
-            </div>
-            <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest">Progress Status</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Session History Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Mentoring Session History</CardTitle>
-        </CardHeader>
-        {sessions.length === 0 ? (
-          <EmptyState
-            icon={<ClipboardList className="size-6" />}
-            title="No mentoring sessions recorded"
-            description="Once a mentor logs a session with this student, the full session history will appear here."
-          />
-        ) : (
-          <>
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead>Date</TableHead>
-                  <TableHead>Agenda / Objectives</TableHead>
-                  <TableHead>Issues Discussed</TableHead>
-                  <TableHead>Parent Status</TableHead>
-                  <TableHead>Attendance</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sessions.map((session: any) => (
-                  <TableRow key={session.StudentMentoringID}>
-                    <TableCell className="whitespace-nowrap font-semibold text-foreground">
-                      {new Date(session.DateOfMentoring).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate text-muted-foreground font-medium">
-                      {session.MentoringMeetingAgenda || "-"}
-                    </TableCell>
-                    <TableCell className="max-w-md whitespace-normal break-words text-sm text-muted-foreground leading-relaxed">
-                      {session.IssuesDiscussed || "-"}
-                    </TableCell>
-                    <TableCell>
-                      <div className={`flex items-center gap-1.5 font-bold text-xs ${session.IsParentPresent ? "text-green-600" : "text-muted-foreground/50"}`}>
-                        <UserCheck size={14} />
-                        {session.IsParentPresent ? "YES" : "NO"}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={session.AttendanceStatus === "PRESENT" ? "secondary" : "destructive"}
-                        className={session.AttendanceStatus === "PRESENT" ? "bg-green-100 text-green-700" : ""}>
-                        {session.AttendanceStatus}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <div className="p-4 bg-muted/50 border-t border-border flex justify-between items-center">
-              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-                Showing <span className="text-foreground">{sessions.length}</span> sessions
-              </p>
-            </div>
-          </>
-        )}
-      </Card>
-      </div>
-    </div>
+    <StudentDetailView
+      role="ADMIN"
+      collegeName={student.College?.CollegeName || "College"}
+      collegeLogoUrl={collegeLogoUrl}
+      attendanceThresholdPct={thresholdPct}
+      student={{
+        sid: student.StudentSID,
+        name: student.User.Name,
+        email: student.User.Email,
+        mobileNo: student.User.MobileNo,
+        parentMobileNo: student.ParentMobileNo ?? null,
+        enrollmentNo: student.EnrollmentNo,
+        currentSem: student.CurrentSem,
+        departmentName: student.Department?.DepartmentName || "Unassigned",
+        instituteCode: student.Department?.Institute?.InstituteCode ?? null,
+        instituteName: student.Department?.Institute?.InstituteName ?? null,
+        degreeName: student.Department?.Institute?.DegreeName ?? null,
+        description: student.Description ?? null,
+        isActive: student.ActivityStatusID === ActivityStatusIds.ACTIVE,
+        accountStatus:
+          AccountStatusCodeById[student.User.AccountStatusID] ?? "INVITED",
+        photoUrl: studentPhotoUrl,
+        createdAt: student.CreatedAt ?? null,
+      }}
+      mentor={
+        displayPairing
+          ? {
+              sid: displayPairing.Mentor.MentorSID,
+              name: displayPairing.Mentor.User.Name,
+              departmentName:
+                displayPairing.Mentor.Department?.DepartmentName ?? null,
+              education: displayPairing.Mentor.Education ?? null,
+              feedback: displayPairing.Mentor.Feedback ?? null,
+              photoUrl: mentorPhotoUrl,
+              fromDate: displayPairing.FromDate,
+              toDate: displayPairing.ToDate,
+              isActivePairing: Boolean(activePairing),
+            }
+          : null
+      }
+      sessions={sessions}
+      canPrintRecords={entitlements.features.featPrintRecords}
+      canEmail={entitlements.features.featEmailReminders}
+      canUseWhatsappAi={false}
+    />
   );
 }

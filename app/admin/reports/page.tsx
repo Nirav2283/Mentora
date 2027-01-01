@@ -50,6 +50,7 @@ const ReportsPage = async () => {
     mentorFeedbackAgg,
     college,
     collegeLogoUrl,
+    collegeSettings,
     departments,
     allDeptSessions,
   ] = await Promise.all([
@@ -104,6 +105,12 @@ const ReportsPage = async () => {
     entitlements.features.featCustomBranding
       ? createSignedProfileImageUrl(user.college.LogoPath)
       : Promise.resolve(null),
+    prisma.collegeSettings
+      .findUnique({
+        where: { CollegeID },
+        select: { AcademicYear: true, AttendanceThresholdPct: true },
+      })
+      .catch(() => null),
     prisma.departments.findMany({
       where: { CollegeID },
       orderBy: { DepartmentName: 'asc' },
@@ -126,6 +133,8 @@ const ReportsPage = async () => {
         DateOfMentoring: true,
         AttendanceStatusID: true,
         StressLevelID: true,
+        IsParentPresent: true,
+        NextMentoringDate: true,
         StudentMentor: {
           select: {
             StudentID: true,
@@ -187,10 +196,13 @@ const ReportsPage = async () => {
   getOrCreateYear(currentYear - 1);
 
   let highStressCases = 0;
+  let highStressFollowedUp = 0;
+  let parentMeetings = 0;
   let absentSessions = 0;
+  const studentAttendanceAgg = new Map<number, { present: number; total: number }>();
   const deptSessionAgg = new Map<
     number,
-    { total: number; present: number; withStatus: number; highStress: number }
+    { total: number; present: number; withStatus: number; highStress: number; parentMeetings: number }
   >();
 
   const deptSidById = new Map<number, string>();
@@ -202,12 +214,29 @@ const ReportsPage = async () => {
     date: string | null;
     attendance: 'P' | 'A' | null;
     highStress: boolean;
+    parentPresent: boolean;
     deptSid: string | null;
   }> = [];
 
   for (const s of allDeptSessions) {
-    if (s.StressLevelID === StressLevelIds.HIGH) highStressCases++;
+    const isHigh = s.StressLevelID === StressLevelIds.HIGH;
+    const isParent = s.IsParentPresent === 1;
+    if (isHigh) {
+      highStressCases++;
+      if (s.NextMentoringDate) highStressFollowedUp++;
+    }
+    if (isParent) parentMeetings++;
     if (s.AttendanceStatusID === AttendanceStatusIds.ABSENT) absentSessions++;
+
+    if (s.AttendanceStatusID !== null) {
+      const stuAgg = studentAttendanceAgg.get(s.StudentMentor.StudentID) ?? {
+        present: 0,
+        total: 0,
+      };
+      stuAgg.total++;
+      if (s.AttendanceStatusID === AttendanceStatusIds.PRESENT) stuAgg.present++;
+      studentAttendanceAgg.set(s.StudentMentor.StudentID, stuAgg);
+    }
 
     const deptId =
       s.StudentMentor.Student.DepartmentID ?? s.StudentMentor.Mentor.DepartmentID;
@@ -219,7 +248,8 @@ const ReportsPage = async () => {
           : s.AttendanceStatusID === AttendanceStatusIds.ABSENT
             ? 'A'
             : null,
-      highStress: s.StressLevelID === StressLevelIds.HIGH,
+      highStress: isHigh,
+      parentPresent: isParent,
       deptSid: deptId ? deptSidById.get(deptId) ?? null : null,
     });
 
@@ -249,6 +279,7 @@ const ReportsPage = async () => {
       present: 0,
       withStatus: 0,
       highStress: 0,
+      parentMeetings: 0,
     };
     entry.total++;
     if (s.AttendanceStatusID != null) {
@@ -256,6 +287,7 @@ const ReportsPage = async () => {
       if (s.AttendanceStatusID === AttendanceStatusIds.PRESENT) entry.present++;
     }
     if (s.StressLevelID === StressLevelIds.HIGH) entry.highStress++;
+    if (s.IsParentPresent === 1) entry.parentMeetings++;
     deptSessionAgg.set(deptId, entry);
   }
 
@@ -291,12 +323,26 @@ const ReportsPage = async () => {
     }));
   }
 
+  const attendanceThresholdPct =
+    typeof collegeSettings?.AttendanceThresholdPct === 'number'
+      ? collegeSettings.AttendanceThresholdPct
+      : 75;
+  const academicYear = collegeSettings?.AcademicYear || `${currentYear}-${String((currentYear + 1) % 100).padStart(2, '0')}`;
+
+  let belowThresholdStudents = 0;
+  for (const agg of studentAttendanceAgg.values()) {
+    if (agg.total > 0 && (agg.present / agg.total) * 100 < attendanceThresholdPct) {
+      belowThresholdStudents++;
+    }
+  }
+
   const departmentStats = departments.map((d) => {
     const agg = deptSessionAgg.get(d.DepartmentID) ?? {
       total: 0,
       present: 0,
       withStatus: 0,
       highStress: 0,
+      parentMeetings: 0,
     };
     return {
       departmentSid: d.DepartmentSID,
@@ -306,6 +352,7 @@ const ReportsPage = async () => {
       totalMentors: d._count.Mentors,
       totalSessions: agg.total,
       highStressCases: agg.highStress,
+      parentMeetings: agg.parentMeetings,
       attendanceRate: agg.withStatus > 0 ? (agg.present / agg.withStatus) * 100 : 0,
     };
   });
@@ -314,6 +361,11 @@ const ReportsPage = async () => {
     <ReportsClient
       collegeName={college?.CollegeName || 'College'}
       collegeLogoUrl={collegeLogoUrl}
+      academicYear={academicYear}
+      attendanceThresholdPct={attendanceThresholdPct}
+      belowThresholdStudents={belowThresholdStudents}
+      parentMeetings={parentMeetings}
+      highStressFollowedUp={highStressFollowedUp}
       totalStudents={totalStudents}
       totalMentors={totalMentors}
       totalSessions={totalSessions}

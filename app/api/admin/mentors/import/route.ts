@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { logAuditEvent } from "@/app/lib/audit";
 import { checkFeatureAccess, checkResourceLimit } from "@/app/lib/planEntitlements";
 import {
   AccountStatusIds,
@@ -269,6 +270,21 @@ export async function POST(req: Request) {
     revalidatePath("/admin/mentors");
     revalidatePath("/admin/departments");
     revalidatePath("/admin/dashboard");
+
+    if (importedCount > 0) {
+      await logAuditEvent({
+        actorUserId: sessionUser.UserID,
+        actorRole: sessionUser.Role,
+        collegeId: CollegeID,
+        action: "MENTORS_CSV_IMPORTED",
+        reason: `Imported ${importedCount} mentor(s) via CSV`,
+        metadata: {
+          importedCount,
+          skippedCount: errors.length,
+          autoCreateDepartments,
+        },
+      });
+    }
 
     return NextResponse.json({
       success: true,

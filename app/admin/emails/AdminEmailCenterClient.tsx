@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { sanitizeEmailHtml } from "@/app/lib/sanitizeHtml";
 import {
@@ -295,6 +296,7 @@ const AUDIENCE_TABS: Array<{
 ];
 
 export function AdminEmailCenterClient() {
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
@@ -338,6 +340,34 @@ export function AdminEmailCenterClient() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const paramAudience = searchParams.get("audience")?.toUpperCase();
+    const paramStudentSid = searchParams.get("studentSid") || "";
+    const paramMentorSid = searchParams.get("mentorSid") || "";
+    const paramSubject = searchParams.get("subject") || "";
+
+    if (paramAudience === "STUDENTS" || paramAudience === "MENTORS" || paramAudience === "CUSTOM") {
+      setAudience(paramAudience);
+    }
+    if (paramStudentSid) {
+      const sids = paramStudentSid.split(",").map((s) => s.trim()).filter(Boolean);
+      if (sids.length > 0) {
+        setAudience("STUDENTS");
+        setSelectedStudentSids(sids);
+      }
+    }
+    if (paramMentorSid) {
+      const sids = paramMentorSid.split(",").map((s) => s.trim()).filter(Boolean);
+      if (sids.length > 0) {
+        setAudience("MENTORS");
+        setSelectedMentorSids(sids);
+      }
+    }
+    if (paramSubject) {
+      setSubject(paramSubject.slice(0, 200));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (

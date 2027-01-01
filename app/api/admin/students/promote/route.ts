@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { logAuditEvent } from "@/app/lib/audit";
 import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { DESCRIPTION_MAX_LENGTH } from "@/app/lib/validation";
 import {
@@ -432,6 +433,23 @@ export async function POST(req: Request) {
     revalidatePath("/admin/mentors/assignmentor");
     revalidatePath("/mentor/students");
     revalidatePath("/student/dashboard");
+
+    await logAuditEvent({
+      actorUserId: user.UserID,
+      actorRole: user.Role,
+      collegeId: CollegeID,
+      action: "BATCH_PROMOTION_EXECUTED",
+      reason: `Batch ${action} applied to ${result.totalProcessed} student(s)`,
+      metadata: {
+        action,
+        mentorAction,
+        totalProcessed: result.totalProcessed,
+        promotedCount: result.promotedCount,
+        demotedCount: result.demotedCount,
+        graduatedCount: result.graduatedCount,
+        reactivatedCount: result.reactivatedCount,
+      },
+    });
 
     return NextResponse.json({
       success: true,

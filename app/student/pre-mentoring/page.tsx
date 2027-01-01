@@ -782,7 +782,16 @@ function PreMentoringVoicePageInner() {
                   Pre-Mentoring Voice Brief Saved
                 </CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Recorded {new Date(savedIntake.CreatedAt).toLocaleString()} · Ready for your physical mentoring session
+                  Recorded{" "}
+                  {new Date(savedIntake.CreatedAt).toLocaleString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Asia/Kolkata",
+                  })}{" "}
+                  · Ready for your physical mentoring session
                 </p>
               </div>
             </div>

@@ -77,6 +77,13 @@ export default function MentorDashboardTablesClient({
   completedStudents,
   upcomingPairings,
 }: Props) {
+  const fmtDate = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
   const [upcomingPage, setUpcomingPage] = useState(1);
   const [upcomingPageSize, setUpcomingPageSize] = useState(5);
 
@@ -158,7 +165,7 @@ export default function MentorDashboardTablesClient({
                     <TableRow key={row.studentMentorSid} className="group">
                       <TableCell className="text-sm font-medium whitespace-nowrap">
                         {row.nextMentoringDate
-                          ? new Date(row.nextMentoringDate).toLocaleDateString()
+                          ? fmtDate(row.nextMentoringDate)
                           : "Never Mentored"}
                       </TableCell>
                       <TableCell>
@@ -276,7 +283,7 @@ export default function MentorDashboardTablesClient({
                           <div className="flex flex-wrap items-center gap-1.5">
                             {row.isUnmentored ? (
                               <Badge variant="warning">
-                                Paired: {new Date(row.fromDate).toLocaleDateString()} · Not mentored
+                                Paired: {fmtDate(row.fromDate)} · Not mentored
                               </Badge>
                             ) : row.isAbsent ? (
                               <Badge variant="destructive">Absent in last session</Badge>
@@ -284,7 +291,7 @@ export default function MentorDashboardTablesClient({
                               <Badge variant="warning">
                                 Missed:{" "}
                                 {row.missedDate
-                                  ? new Date(row.missedDate).toLocaleDateString()
+                                  ? fmtDate(row.missedDate)
                                   : "Scheduled"}
                               </Badge>
                             )}
@@ -388,7 +395,7 @@ export default function MentorDashboardTablesClient({
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground font-medium whitespace-nowrap">
                         {row.lastSessionDate
-                          ? new Date(row.lastSessionDate).toLocaleDateString()
+                          ? fmtDate(row.lastSessionDate)
                           : "—"}
                       </TableCell>
                       <TableCell className="text-right">
@@ -482,7 +489,7 @@ export default function MentorDashboardTablesClient({
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary">
-                          Starts: {new Date(row.fromDate).toLocaleDateString()}
+                          Starts: {fmtDate(row.fromDate)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">

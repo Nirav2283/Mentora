@@ -16,12 +16,11 @@ import Search from "@/app/ui/Search";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
-import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
-import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
-import { UserPlus, Eye, Pencil, User, GraduationCap, Users, Upload } from "lucide-react";
+import { GraduationCap, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import StudentBulkTableClient from "./StudentBulkTableClient";
 import {
   AccountStatusCodeById,
   ActivityStatusIds,
@@ -105,36 +104,43 @@ export default async function StudentListPage(props: {
   const totalPages = Math.max(1, Math.ceil(totalStudents / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
 
-  const students = await prisma.students.findMany({
-    where: whereClause,
-    orderBy: { StudentID: "desc" },
-    skip: (currentPage - 1) * pageSize,
-    take: pageSize,
-    select: {
-      StudentSID: true,
-      ActivityStatusID: true,
-      CurrentSem: true,
-      User: { select: { Name: true, Email: true, AccountStatusID: true, ProfileImagePath: true } },
-      Department: {
-        select: {
-          DepartmentName: true,
-          Institute: {
-            select: {
-              InstituteCode: true,
-              InstituteName: true,
-              DegreeName: true,
+  const [students, departments] = await Promise.all([
+    prisma.students.findMany({
+      where: whereClause,
+      orderBy: { StudentID: "desc" },
+      skip: (currentPage - 1) * pageSize,
+      take: pageSize,
+      select: {
+        StudentSID: true,
+        ActivityStatusID: true,
+        CurrentSem: true,
+        User: { select: { Name: true, Email: true, AccountStatusID: true, ProfileImagePath: true } },
+        Department: {
+          select: {
+            DepartmentName: true,
+            Institute: {
+              select: {
+                InstituteCode: true,
+                InstituteName: true,
+                DegreeName: true,
+              },
             },
           },
         },
+        StudentMentors: {
+          where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
+          orderBy: { CreatedAt: "desc" },
+          take: 1,
+          select: { Mentor: { select: { User: { select: { Name: true } } } } },
+        },
       },
-      StudentMentors: {
-        where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
-        orderBy: { CreatedAt: "desc" },
-        take: 1,
-        select: { Mentor: { select: { User: { select: { Name: true } } } } },
-      },
-    },
-  });
+    }),
+    prisma.departments.findMany({
+      where: { CollegeID, ActivityStatusID: ActivityStatusIds.ACTIVE },
+      orderBy: { DepartmentName: "asc" },
+      select: { DepartmentSID: true, DepartmentName: true },
+    }),
+  ]);
 
   const signedUrlMap = await createSignedProfileImageUrls(
     students.map((s) => s.User.ProfileImagePath)
@@ -212,112 +218,30 @@ export default async function StudentListPage(props: {
             }
           />
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Student Details</TableHead>
-                <TableHead>Institute</TableHead>
-                <TableHead>Department</TableHead>
-                <TableHead>Mentor</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Account Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {students.map((student) => {
-                const accountStatus =
-                  AccountStatusCodeById[student.User.AccountStatusID] ?? "INVITED";
-                const isActive = student.ActivityStatusID === ActivityStatusIds.ACTIVE;
-                return (
-                <TableRow key={student.StudentSID} className="group">
-                  <TableCell>
-                    <div className="flex items-center gap-4">
-                      <ProfileAvatar
-                        name={student.User.Name}
-                        src={
-                          student.User.ProfileImagePath
-                            ? signedUrlMap[student.User.ProfileImagePath]
-                            : null
-                        }
-                      />
-                      <div>
-                        <div className="text-sm font-bold text-foreground">{student.User.Name}</div>
-                        <div className="text-xs text-muted-foreground">{student.User.Email}</div>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {student.Department?.Institute ? (
-                      <div className="flex flex-col items-start gap-0.5" title={student.Department.Institute.InstituteName}>
-                        <Badge variant="secondary" className="font-bold">
-                          {student.Department.Institute.InstituteCode}
-                        </Badge>
-                        {student.Department.Institute.DegreeName && (
-                          <span className="text-xs text-muted-foreground">
-                            {student.Department.Institute.DegreeName}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm text-foreground font-medium">{student.Department?.DepartmentName || "Unassigned"}</div>
-                    {student.CurrentSem ? (
-                      <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2 text-sm text-foreground">
-                      <User className="size-4 text-muted-foreground" />
-                      {student.StudentMentors[0]?.Mentor?.User?.Name || "Not assigned"}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {isActive ? (
-                      <Badge variant="success">Active</Badge>
-                    ) : (
-                      <Badge variant="warning">Inactive</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        accountStatus === "ACTIVE"
-                          ? "success"
-                          : accountStatus === "SUSPENDED"
-                            ? "destructive"
-                            : "warning"
-                      }
-                    >
-                      {accountStatus}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Link href={`/admin/students/${student.StudentSID}`}>
-                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                          <Eye className="size-4" />
-                        </Button>
-                      </Link>
-                      <Link href={`/admin/students/${student.StudentSID}/edit`}>
-                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                          <Pencil className="size-4" />
-                        </Button>
-                      </Link>
-                      <form action={deleteStudent}>
-                        <input type="hidden" name="studentSid" value={student.StudentSID} />
-                        <DeleteButton />
-                      </form>
-                    </div>
-                  </TableCell>
-                </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <StudentBulkTableClient
+            students={students.map((student) => ({
+              studentSid: student.StudentSID,
+              name: student.User.Name,
+              email: student.User.Email,
+              profileImageUrl: student.User.ProfileImagePath
+                ? signedUrlMap[student.User.ProfileImagePath] ?? null
+                : null,
+              instituteCode: student.Department?.Institute?.InstituteCode ?? null,
+              instituteName: student.Department?.Institute?.InstituteName ?? null,
+              degreeName: student.Department?.Institute?.DegreeName ?? null,
+              departmentName: student.Department?.DepartmentName || "Unassigned",
+              currentSem: student.CurrentSem,
+              mentorName: student.StudentMentors[0]?.Mentor?.User?.Name || null,
+              isActive: student.ActivityStatusID === ActivityStatusIds.ACTIVE,
+              accountStatus:
+                AccountStatusCodeById[student.User.AccountStatusID] ?? "INVITED",
+            }))}
+            departments={departments.map((d) => ({
+              sid: d.DepartmentSID,
+              name: d.DepartmentName,
+            }))}
+            deleteStudentAction={deleteStudent}
+          />
         )}
         <PaginationBar
           currentPage={currentPage}

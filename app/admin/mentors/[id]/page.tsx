@@ -1,20 +1,48 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import React from "react";
-import { Users, Clock, Calendar, Phone, Mail, Edit, CheckCircle2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit,
+  GraduationCap,
+  Mail,
+  MessageSquare,
+  Phone,
+  Star,
+  Users,
+} from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
+import { Badge } from "@/app/components/ui/badge";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 import {
+  AccountStatusCodeById,
   ActivityStatusIds,
   AttendanceStatusIds,
   SchemaCodes,
   isValidSID,
 } from "@/app/lib/schemaCodes";
 import MentorDashboardTablesClient from "./MentorDashboardTablesClient";
+
+export const dynamic = "force-dynamic";
+
+function formatShortDate(date: Date | null | undefined): string {
+  if (!date) return "—";
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
+}
 
 export default async function MentorProfileView({
   params,
@@ -33,47 +61,89 @@ export default async function MentorProfileView({
   todayStart.setHours(0, 0, 0, 0);
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const mentor = await prisma.mentors.findFirst({
-    where: { MentorSID: mentorSid, CollegeID: user.CollegeID },
-    include: {
-      Department: { select: { DepartmentName: true } },
-      User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
-    },
-  });
+  const [entitlements, mentor] = await Promise.all([
+    getCollegeEntitlements(user.CollegeID),
+    prisma.mentors.findFirst({
+      where: { MentorSID: mentorSid, CollegeID: user.CollegeID },
+      include: {
+        Department: {
+          select: {
+            DepartmentName: true,
+            Institute: {
+              select: {
+                InstituteCode: true,
+                InstituteName: true,
+              },
+            },
+          },
+        },
+        User: {
+          select: {
+            Name: true,
+            Email: true,
+            MobileNo: true,
+            AccountStatusID: true,
+            ProfileImagePath: true,
+          },
+        },
+      },
+    }),
+  ]);
   if (!mentor) notFound();
 
-  const activeStudentMentors = await prisma.studentMentors.findMany({
-    where: {
-      MentorID: mentor.MentorID,
-      CollegeID: user.CollegeID,
-      Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
-      OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-    },
-    select: {
-      StudentMentorSID: true,
-      FromDate: true,
-      ToDate: true,
-      Student: {
-        select: {
-          StudentSID: true,
-          EnrollmentNo: true,
-          CurrentSem: true,
-          Department: { select: { DepartmentName: true } },
-          User: { select: { Name: true, ProfileImagePath: true } },
+  const [activeStudentMentors, totalSessionsCount, sessionsThisMonthCount] =
+    await Promise.all([
+      prisma.studentMentors.findMany({
+        where: {
+          MentorID: mentor.MentorID,
+          CollegeID: user.CollegeID,
+          Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
+          OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
-      },
-      MentoringSessions: {
-        orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
-        take: 1,
         select: {
-          DateOfMentoring: true,
-          NextMentoringDate: true,
-          AttendanceStatusID: true,
+          StudentMentorSID: true,
+          FromDate: true,
+          ToDate: true,
+          Student: {
+            select: {
+              StudentSID: true,
+              EnrollmentNo: true,
+              CurrentSem: true,
+              Department: { select: { DepartmentName: true } },
+              User: { select: { Name: true, ProfileImagePath: true } },
+            },
+          },
+          MentoringSessions: {
+            orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
+            take: 1,
+            select: {
+              DateOfMentoring: true,
+              NextMentoringDate: true,
+              AttendanceStatusID: true,
+            },
+          },
         },
-      },
-    },
-  });
+      }),
+      prisma.mentoringSessions.count({
+        where: {
+          StudentMentor: {
+            MentorID: mentor.MentorID,
+            CollegeID: user.CollegeID,
+          },
+        },
+      }),
+      prisma.mentoringSessions.count({
+        where: {
+          StudentMentor: {
+            MentorID: mentor.MentorID,
+            CollegeID: user.CollegeID,
+          },
+          DateOfMentoring: { gte: monthStart },
+        },
+      }),
+    ]);
 
   const signedUrlMap = await createSignedProfileImageUrls([
     mentor.User?.ProfileImagePath,
@@ -216,53 +286,164 @@ export default async function MentorProfileView({
     fromDate: sm.FromDate.toISOString(),
   }));
 
+  const accountStatus =
+    AccountStatusCodeById[mentor.User.AccountStatusID] ?? "INVITED";
+  const activeCount = currentPairings.length;
+  const completionPct =
+    activeCount > 0 ? Math.round((completedStudents.length / activeCount) * 100) : 0;
+
   return (
     <div className="space-y-6 animate-fade-in">
+      {/* Top Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <Link href="/admin/mentors">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-2 text-muted-foreground hover:text-foreground -ml-2"
+          >
+            <ArrowLeft className="size-4" />
+            Back to Mentors
+          </Button>
+        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {entitlements.features.featEmailReminders && (
+            <Link
+              href={`/admin/emails?audience=MENTORS&mentorSid=${encodeURIComponent(
+                mentor.MentorSID
+              )}`}
+            >
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <Mail className="size-4" />
+                Email Mentor
+              </Button>
+            </Link>
+          )}
+          <Link href={`/admin/mentors/${mentor.MentorSID}/edit`}>
+            <Button size="sm" className="gap-1.5">
+              <Edit className="size-4" />
+              Edit Mentor
+            </Button>
+          </Link>
+        </div>
+      </div>
+
       {/* Profile Header */}
       <Card>
-        <CardContent className="p-8">
+        <CardContent className="p-6 md:p-8 space-y-6">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
             <ProfileAvatar
               name={mentor.User.Name}
               src={mentorPhotoUrl}
               size="xl"
-              className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl"
+              className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl shrink-0"
             />
 
-            <div className="flex-1 text-center md:text-left">
-              <div className="flex flex-wrap items-center gap-3 mb-1 justify-center md:justify-start">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            <div className="flex-1 min-w-0 text-center md:text-left space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5 justify-center md:justify-start">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                   {mentor.User.Name}
                 </h1>
-                <Link href={`/admin/mentors/${mentor.MentorSID}/edit`}>
-                  <Button variant="ghost" size="icon" className="size-8">
-                    <Edit className="size-4" />
-                  </Button>
-                </Link>
+                <Badge
+                  variant={
+                    accountStatus === "ACTIVE"
+                      ? "success"
+                      : accountStatus === "SUSPENDED"
+                        ? "destructive"
+                        : "warning"
+                  }
+                >
+                  {accountStatus}
+                </Badge>
+                <Badge variant="outline">Faculty Mentor</Badge>
               </div>
-              <p className="text-muted-foreground text-lg font-medium mb-4">
-                {mentor.Department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}
-              </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <GraduationCap className="size-4 text-primary shrink-0" />
+                  {mentor.Department?.DepartmentName || "Unassigned"}
+                </span>
+                {mentor.Department?.Institute?.InstituteName && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="size-4 text-primary shrink-0" />
+                    {mentor.Department.Institute.InstituteName}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 pt-2 text-sm text-left">
                 <p className="flex items-center gap-2 text-muted-foreground">
-                  <Phone className="size-4" />
+                  <Phone className="size-4 shrink-0" />
                   <span className="font-semibold text-foreground">Mobile:</span>{" "}
                   {mentor.User.MobileNo}
                 </p>
+                <p className="flex items-center gap-2 text-muted-foreground min-w-0">
+                  <Mail className="size-4 shrink-0" />
+                  <span className="truncate">{mentor.User.Email}</span>
+                </p>
                 <p className="flex items-center gap-2 text-muted-foreground">
-                  <Mail className="size-4" />
-                  <span className="font-semibold text-foreground">Email:</span>{" "}
-                  {mentor.User.Email}
+                  <Star className="size-4 text-amber-500 shrink-0" />
+                  <span className="font-semibold text-foreground">Rating:</span>{" "}
+                  {mentor.Feedback != null ? `${mentor.Feedback.toFixed(1)} / 5` : "—"}
+                </p>
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <GraduationCap className="size-4 shrink-0" />
+                  <span className="font-semibold text-foreground">Education:</span>{" "}
+                  <span className="truncate">{mentor.Education || "—"}</span>
+                </p>
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <MessageSquare className="size-4 shrink-0" />
+                  <span className="font-semibold text-foreground">Sessions:</span>{" "}
+                  {totalSessionsCount} total · {sessionsThisMonthCount} this mo.
+                </p>
+                <p className="flex items-center gap-2 text-muted-foreground">
+                  <Calendar className="size-4 shrink-0" />
+                  <span className="font-semibold text-foreground">Joined:</span>{" "}
+                  {formatShortDate(mentor.CreatedAt)}
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* Workload Completion Bar + Bio */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-5 border-t border-border">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold uppercase tracking-wider text-muted-foreground">
+                  Mentoring Completion Progress
+                </span>
+                <span className="font-bold text-foreground">
+                  {completedStudents.length}/{activeCount} mentees ({completionPct}%)
+                </span>
+              </div>
+              <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    completionPct >= 80
+                      ? "bg-emerald-500"
+                      : completionPct >= 40
+                        ? "bg-amber-500"
+                        : "bg-destructive"
+                  }`}
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                Bio / Notes
+              </p>
+              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap break-words">
+                {mentor.Description?.trim() || "No bio or notes provided."}
+              </p>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Stats: Counts Only (Completed Students, Upcoming Pairings, Pending Meetings, Upcoming Meetings) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      {/* Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <Card>
           <CardContent className="p-6 flex items-center gap-4">
             <div className="size-12 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
@@ -328,7 +509,7 @@ export default async function MentorProfileView({
         </Card>
       </div>
 
-      {/* Mentor Dashboard Tables: Upcoming Mentoring, Pending Students, Completed Students, Upcoming Pairings */}
+      {/* Mentor Dashboard Tables */}
       <MentorDashboardTablesClient
         upcomingMeetings={upcomingMeetings}
         pendingStudents={pendingStudents}

@@ -26,6 +26,8 @@ export interface PrintDepartmentAuditProps {
     highStressCases: number;
   };
   departments: DepartmentAuditRow[];
+  isActivePrint?: boolean;
+  onPrint?: () => void;
 }
 
 export function PrintDepartmentAuditButton({
@@ -33,6 +35,8 @@ export function PrintDepartmentAuditButton({
   collegeLogoUrl,
   overall,
   departments,
+  isActivePrint = true,
+  onPrint,
 }: PrintDepartmentAuditProps) {
   return (
     <>
@@ -40,7 +44,7 @@ export function PrintDepartmentAuditButton({
         <Button
           type="button"
           variant="outline"
-          onClick={() => window.print()}
+          onClick={() => (onPrint ? onPrint() : window.print())}
           className="gap-2"
         >
           <Printer className="size-4" />
@@ -49,6 +53,7 @@ export function PrintDepartmentAuditButton({
       </div>
 
       {/* Print-only 1-page Department Audit Summary */}
+      {isActivePrint && (
       <div className="hidden print:block text-black bg-white font-sans text-[12px] leading-snug">
         {/* Header */}
         <div className="flex items-start justify-between border-b-2 border-black pb-3 mb-5">
@@ -77,12 +82,13 @@ export function PrintDepartmentAuditButton({
                 className="h-7 w-auto object-contain ml-auto mb-1"
               />
             )}
-            <p className="text-[10px] text-neutral-600">
+            <p className="text-[10px] text-neutral-600" suppressHydrationWarning>
               Generated:{" "}
               {new Date().toLocaleDateString("en-IN", {
                 day: "2-digit",
                 month: "short",
                 year: "numeric",
+                timeZone: "Asia/Kolkata",
               })}
             </p>
           </div>
@@ -237,6 +243,7 @@ export function PrintDepartmentAuditButton({
           </div>
         )}
       </div>
+      )}
     </>
   );
 }
